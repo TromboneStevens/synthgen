@@ -105,8 +105,9 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
                                  ? ranged (0.0f, 0.9f, 0.15f, 0.5f, chaos) : 0.0f;
     // Tightness 0..1: 0 = loose/boomy (longer decays), 1 = tight/snappy.
     const float tightness    = ranged (0.0f, 1.0f, 0.4f, 0.8f, chaos);
-    // Pitch centre: shift the whole kit up/down together (keeps it "tuned").
-    const float pitchCentre  = std::round (ranged (-12.0f, 12.0f, -2.0f, 2.0f, chaos));
+    // Pitch centre: a GENTLE shared tuning shift so the kit feels "tuned"
+    // together without pushing a kick out of the bass region. Kept small.
+    const float pitchCentre  = std::round (ranged (-5.0f, 5.0f, -2.0f, 2.0f, chaos));
     const float decayScale   = juce::jmap (tightness, 1.6f, 0.5f); // loose->long, tight->short
 
     auto applyVibe = [&] (ChaosVoice::Params& p)
@@ -121,14 +122,16 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
     // --- Kick: low sine/tri body + strong downward pitch drop -------------
     {
         ChaosVoice::Params k;
+        // Reference is 110 Hz (A2); -12..-15 semis puts the body at ~46-55 Hz.
         k.osc1Wave = pickWeighted ({0, 3}, {4, 2});
         k.osc1Level = ranged (0.6f, 1.0f, 0.8f, 0.95f, chaos);
-        k.osc1Semi = (float) pickWeighted ({-36, -24, -24}, {1, 2, 2});
+        k.osc1Semi = ranged (-16.0f, -9.0f, -14.0f, -11.0f, chaos);
         k.osc2Wave = 0; k.osc2Level = ranged (0.0f, 0.4f, 0.0f, 0.15f, chaos);
-        k.osc2Semi = -24.0f; k.osc2Detune = 0.0f;
+        k.osc2Semi = -12.0f; k.osc2Detune = 0.0f;
         k.noiseLevel = ranged (0.0f, 0.25f, 0.0f, 0.06f, chaos); // click
-        k.pitchEnvAmt = ranged (12.0f, 48.0f, 20.0f, 36.0f, chaos);
-        k.pitchEnvDecay = rangedLog (0.01f, 0.2f, 0.03f, 0.08f, chaos);
+        // A punchy "thump", not a "zap": a moderate drop over a short time.
+        k.pitchEnvAmt = ranged (10.0f, 30.0f, 14.0f, 22.0f, chaos);
+        k.pitchEnvDecay = rangedLog (0.02f, 0.18f, 0.04f, 0.09f, chaos);
         k.filterType = 0;
         k.cutoff = rangedLog (80.0f, 3000.0f, 250.0f, 1000.0f, chaos);
         k.res = ranged (0.0f, 0.5f, 0.1f, 0.25f, chaos);
@@ -144,7 +147,8 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         ChaosVoice::Params s;
         s.osc1Wave = pickInt (0, 3);
         s.osc1Level = ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos);
-        s.osc1Semi = (float) pickWeighted ({-5, 0, 2}, {1, 2, 1});
+        // ~165-220 Hz tonal body (reference 110 Hz + 8..14 semis).
+        s.osc1Semi = ranged (6.0f, 16.0f, 8.0f, 14.0f, chaos);
         s.osc2Level = 0.0f; s.osc2Semi = 0.0f; s.osc2Detune = 0.0f;
         s.noiseLevel = ranged (0.4f, 1.0f, 0.6f, 0.85f, chaos); // the body
         s.pitchEnvAmt = 0.0f; s.pitchEnvDecay = 0.05f;

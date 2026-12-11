@@ -16,11 +16,24 @@ void ChaosVoice::prepare (const juce::dsp::ProcessSpec& spec)
 void ChaosVoice::startNote (int midiNote, float velocity,
                             juce::SynthesiserSound*, int)
 {
-    // In kit mode, the note selects which drum piece this voice becomes.
+    // In kit mode, the note selects which drum piece this voice becomes, and
+    // that choice is frozen for the whole note. Otherwise follow the live patch.
     if (kitMode && kit != nullptr)
+    {
         params = kit[chaos::kit::noteToPiece (midiNote)];
-
-    midiNoteHz = (float) juce::MidiMessage::getMidiNoteInHertz (midiNote);
+        usingKitSnapshot = true;
+        // A drum's pitch is a property of the piece, not the key played: the
+        // note only SELECTS the drum. Use a fixed reference (A2, ~110 Hz) so a
+        // kick is the same kick whether triggered from C1 or a pad, and the
+        // piece's osc semitone offsets tune it from there.
+        midiNoteHz = 110.0f;
+    }
+    else
+    {
+        params = liveParams;
+        usingKitSnapshot = false;
+        midiNoteHz = (float) juce::MidiMessage::getMidiNoteInHertz (midiNote);
+    }
     level = juce::jmax (0.1f, velocity);
 
     phase1 = phase2 = 0.0f;
@@ -93,7 +106,13 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
     if (! active)
         return;
 
-    // Keep filter envelope params in sync with live knobs.
+    // A non-kit note tracks the live knobs so hand-tweaking is heard. A kit
+    // note keeps its frozen piece snapshot so the per-block global refresh
+    // can't change it mid-hit.
+    if (! usingKitSnapshot)
+        params = liveParams;
+
+    // Keep filter envelope params in sync.
     ampEnvParams  = { params.ampA, params.ampD, params.ampS, params.ampR };
     filterEnvParams = { params.fA, params.fD, params.fS, params.fR };
     ampEnv.setParameters (ampEnvParams);

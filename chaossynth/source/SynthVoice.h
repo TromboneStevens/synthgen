@@ -52,7 +52,9 @@ public:
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec);
-    void setParams (const Params& p) { params = p; }
+    /** The current global patch (from the GUI knobs). Used for non-kit notes,
+        and re-read live so hand-tweaking a knob is heard. */
+    void setParams (const Params& p) { liveParams = p; }
 
     /** Supply the 3-piece drum kit and enable kit mode. When enabled, the note
         played selects which piece's params this voice uses. */
@@ -79,7 +81,14 @@ private:
 
     double sampleRate = 44100.0;
 
+    // liveParams = latest global patch from the GUI (refreshed every block).
+    // params     = the snapshot this note is actually playing. For a normal
+    //              note it tracks liveParams; for a kit note it is frozen to
+    //              the drum piece chosen at note-on, so the per-block global
+    //              refresh can't stomp it mid-hit.
+    Params liveParams;
     Params params;
+    bool   usingKitSnapshot = false;
 
     // Kit mode: when enabled, startNote picks params[piece] from this array
     // based on the note played, instead of the single global patch.
