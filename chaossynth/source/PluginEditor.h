@@ -24,10 +24,19 @@ private:
     {
         juce::Slider slider;
         juce::Label  label;
+        bool         isMain = false;  // shown on the Main (performance) tab
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attach;
     };
 
-    void addKnob (const juce::String& paramID, const juce::String& text);
+    // isMain = include this knob on the clean Main tab (the high-value ones).
+    void addKnob (const juce::String& paramID, const juce::String& text, bool isMain = false);
+
+    // Tab switching: Main = performance view, Advanced = every control.
+    bool showAdvanced = false;
+    juce::TextButton mainTabButton { "MAIN" };
+    juce::TextButton advTabButton  { "ADVANCED" };
+    void setTab (bool advanced);
+    void applyTabVisibility();
 
     ChaosSynthProcessor& processor;
 

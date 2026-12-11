@@ -6,7 +6,9 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
 {
     using namespace chaos::params;
 
-    // Knob grid, in display order.
+    // Knob grid. The last arg marks the high-value knobs shown on the clean
+    // MAIN tab; everything appears on the ADVANCED tab.
+    const bool M = true; // "main tab" for readability below
     addKnob (osc1Wave,     "Osc1 Wave");
     addKnob (osc1Level,    "Osc1 Lvl");
     addKnob (osc1Semi,     "Osc1 Semi");
@@ -14,14 +16,14 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (osc2Level,    "Osc2 Lvl");
     addKnob (osc2Semi,     "Osc2 Semi");
     addKnob (osc2Detune,   "Osc2 Detune");
-    addKnob (filterType,   "Flt Type");
-    addKnob (filterCutoff, "Cutoff");
-    addKnob (filterRes,    "Reso");
-    addKnob (filterEnvAmt, "Flt Env");
-    addKnob (ampAttack,    "Amp A");
-    addKnob (ampDecay,     "Amp D");
+    addKnob (filterType,   "Flt Type",  M);
+    addKnob (filterCutoff, "Cutoff",    M);
+    addKnob (filterRes,    "Reso",      M);
+    addKnob (filterEnvAmt, "Flt Env",   M);
+    addKnob (ampAttack,    "Amp A",     M);
+    addKnob (ampDecay,     "Amp D",     M);
     addKnob (ampSustain,   "Amp S");
-    addKnob (ampRelease,   "Amp R");
+    addKnob (ampRelease,   "Amp R",     M);
     addKnob (fenvAttack,   "FEnv A");
     addKnob (fenvDecay,    "FEnv D");
     addKnob (fenvSustain,  "FEnv S");
@@ -32,22 +34,22 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (lfo2Rate,     "LFO2 Rate");
     addKnob (lfo2ToCutoff, "LFO2>Cut");
     addKnob (lfo2ToPitch,  "LFO2>Pit");
-    addKnob (unisonVoices, "Unison");
-    addKnob (unisonDetune, "Detune");
+    addKnob (unisonVoices, "Unison",    M);
+    addKnob (unisonDetune, "Detune",    M);
     addKnob (unisonWidth,  "Width");
-    addKnob (fmAmount,     "FM");
+    addKnob (fmAmount,     "FM",        M);
     addKnob (glideTime,    "Glide");
     addKnob (noiseLevel,   "Noise");
     addKnob (pitchEnvAmt,  "Pitch Env");
     addKnob (pitchEnvDecay,"Pitch Drop");
-    addKnob (driveAmt,     "Drive");
-    addKnob (chorusMix,    "Chorus");
-    addKnob (phaserMix,    "Phaser");
-    addKnob (delayMix,     "Delay");
-    addKnob (delayTime,    "Dly Time");
+    addKnob (driveAmt,     "Drive",     M);
+    addKnob (chorusMix,    "Chorus",    M);
+    addKnob (phaserMix,    "Phaser",    M);
+    addKnob (delayMix,     "Delay",     M);
+    addKnob (delayTime,    "Dly Time",  M);
     addKnob (delayFeedback,"Dly FB");
-    addKnob (reverbMix,    "Reverb");
-    addKnob (masterGain,   "Master");
+    addKnob (reverbMix,    "Reverb",    M);
+    addKnob (masterGain,   "Master",    M);
 
     // Randomize button.
     randomizeButton.onClick = [this] { processor.randomizeNow(); };
@@ -140,14 +142,25 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     setupSyncCtl (lfo1Sync,    "LFO1", chaos::params::lfoSync,  chaos::params::lfoDivision);
     setupSyncCtl (lfo2SyncCtl, "LFO2", chaos::params::lfo2Sync, chaos::params::lfo2Division);
 
-    setSize (860, 860);
+    // Tab buttons: Main (clean) vs Advanced (everything).
+    mainTabButton.setClickingTogglesState (true);
+    advTabButton.setClickingTogglesState (true);
+    mainTabButton.onClick = [this] { setTab (false); };
+    advTabButton.onClick  = [this] { setTab (true); };
+    mainTabButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff8e2de2));
+    advTabButton.setColour  (juce::TextButton::buttonOnColourId, juce::Colour (0xff8e2de2));
+    addAndMakeVisible (mainTabButton);
+    addAndMakeVisible (advTabButton);
+
+    setTab (false);       // start on the clean Main tab (also sets size)
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
 
-void ChaosSynthEditor::addKnob (const juce::String& paramID, const juce::String& text)
+void ChaosSynthEditor::addKnob (const juce::String& paramID, const juce::String& text, bool isMain)
 {
     auto* k = new Knob();
+    k->isMain = isMain;
     k->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     k->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 16);
     addAndMakeVisible (k->slider);
@@ -224,6 +237,43 @@ void ChaosSynthEditor::addPad (int piece, const juce::String& text)
     addAndMakeVisible (pad->lock);
 
     pads.add (pad);
+}
+
+void ChaosSynthEditor::setTab (bool advanced)
+{
+    showAdvanced = advanced;
+    mainTabButton.setToggleState (! advanced, juce::dontSendNotification);
+    advTabButton.setToggleState (advanced, juce::dontSendNotification);
+    applyTabVisibility();
+    // Advanced needs more height for the mod matrix + sync strip; Main is clean.
+    setSize (860, advanced ? 860 : 620);
+    resized();
+}
+
+void ChaosSynthEditor::applyTabVisibility()
+{
+    // Knobs: Main tab shows only the curated 'main' knobs; Advanced shows all.
+    for (auto* k : knobs)
+    {
+        const bool vis = showAdvanced || k->isMain;
+        k->slider.setVisible (vis);
+        k->label.setVisible (vis);
+    }
+    // Mod matrix + LFO sync are advanced-only.
+    modLabel.setVisible (showAdvanced);
+    for (auto* r : modRows)
+    {
+        r->src.setVisible (showAdvanced);
+        r->dst.setVisible (showAdvanced);
+        r->depth.setVisible (showAdvanced);
+    }
+    syncLabel.setVisible (showAdvanced);
+    for (auto* c : { &lfo1Sync, &lfo2SyncCtl })
+    {
+        c->sync.setVisible (showAdvanced);
+        c->division.setVisible (showAdvanced);
+        c->name.setVisible (showAdvanced);
+    }
 }
 
 void ChaosSynthEditor::refreshKitUI()
@@ -303,14 +353,15 @@ void ChaosSynthEditor::resized()
 {
     auto area = getLocalBounds();
 
-    // Top strip: title (left) + randomize + chaos (right).
+    // Top strip: title (left) + tabs + randomize + chaos.
     auto top = area.removeFromTop (48);
-    top.removeFromLeft (170); // leave room for the painted title
-    randomizeButton.setBounds (top.removeFromLeft (130).reduced (6));
-    kitButton.setBounds (top.removeFromLeft (100).reduced (6));
-    genreLabel.setBounds (top.removeFromLeft (52));
-    genreBox.setBounds (top.removeFromLeft (110).reduced (4));
-    chaosLabel.setBounds (top.removeFromLeft (52));
+    top.removeFromLeft (150); // leave room for the painted title
+    mainTabButton.setBounds (top.removeFromLeft (64).reduced (4, 10));
+    advTabButton.setBounds  (top.removeFromLeft (84).reduced (4, 10));
+    randomizeButton.setBounds (top.removeFromLeft (120).reduced (6));
+    kitButton.setBounds (top.removeFromLeft (92).reduced (6));
+    genreBox.setBounds (top.removeFromLeft (100).reduced (4));
+    chaosLabel.setBounds (top.removeFromLeft (48));
     chaosSlider.setBounds (top.reduced (6));
 
     // Category dice row.
@@ -325,31 +376,33 @@ void ChaosSynthEditor::resized()
     fxStrip.removeFromLeft (16);
     fxLabel.setBounds (fxStrip.removeFromLeft (40));
     for (auto* t : fxToggles)
-        t->button.setBounds (fxStrip.removeFromLeft (110).reduced (2));
+        t->button.setBounds (fxStrip.removeFromLeft (108).reduced (2));
 
-    // Bottom: LFO sync strip, then the mod matrix (4 rows).
-    auto syncArea = area.removeFromBottom (34);
-    syncArea.removeFromLeft (16);
-    syncLabel.setBounds (syncArea.removeFromLeft (80));
-    auto layoutSync = [&] (SyncCtl& c)
+    // Advanced-only bottom sections: LFO sync strip + mod matrix.
+    if (showAdvanced)
     {
-        c.name.setBounds     (syncArea.removeFromLeft (48).reduced (2));
-        c.sync.setBounds     (syncArea.removeFromLeft (64).reduced (2));
-        c.division.setBounds (syncArea.removeFromLeft (70).reduced (2));
-        syncArea.removeFromLeft (10);
-    };
-    layoutSync (lfo1Sync);
-    layoutSync (lfo2SyncCtl);
+        auto syncArea = area.removeFromBottom (34);
+        syncArea.removeFromLeft (16);
+        syncLabel.setBounds (syncArea.removeFromLeft (80));
+        auto layoutSync = [&] (SyncCtl& c)
+        {
+            c.name.setBounds     (syncArea.removeFromLeft (48).reduced (2));
+            c.sync.setBounds     (syncArea.removeFromLeft (64).reduced (2));
+            c.division.setBounds (syncArea.removeFromLeft (70).reduced (2));
+            syncArea.removeFromLeft (10);
+        };
+        layoutSync (lfo1Sync);
+        layoutSync (lfo2SyncCtl);
 
-    // Bottom: mod matrix (4 rows).
-    auto modArea = area.removeFromBottom (140);
-    modLabel.setBounds (modArea.removeFromTop (20).withTrimmedLeft (16));
-    for (auto* row : modRows)
-    {
-        auto r = modArea.removeFromTop (28).reduced (16, 2);
-        row->src.setBounds   (r.removeFromLeft (110).reduced (2));
-        row->dst.setBounds   (r.removeFromLeft (110).reduced (2));
-        row->depth.setBounds (r.removeFromLeft (70).reduced (2));
+        auto modArea = area.removeFromBottom (140);
+        modLabel.setBounds (modArea.removeFromTop (20).withTrimmedLeft (16));
+        for (auto* row : modRows)
+        {
+            auto r = modArea.removeFromTop (28).reduced (16, 2);
+            row->src.setBounds   (r.removeFromLeft (110).reduced (2));
+            row->dst.setBounds   (r.removeFromLeft (110).reduced (2));
+            row->depth.setBounds (r.removeFromLeft (70).reduced (2));
+        }
     }
 
     // Right-side MPC pad column: each row is [big pad][Lock].
@@ -363,19 +416,24 @@ void ChaosSynthEditor::resized()
         p->button.setBounds (row.reduced (2));
     }
 
-    // Knob grid (fills the remaining area to the left of the pads).
+    // Knob grid: lay out only the VISIBLE knobs so the Main tab packs tightly
+    // (its ~16 curated knobs) and the Advanced tab shows all of them.
     const int cols = 6;
     const int cellW = area.getWidth() / cols;
     const int cellH = 96;
-    for (int i = 0; i < knobs.size(); ++i)
+    int idx = 0;
+    for (auto* k : knobs)
     {
-        const int col = i % cols;
-        const int row = i / cols;
+        if (! k->slider.isVisible())
+            continue;
+        const int col = idx % cols;
+        const int row = idx / cols;
         juce::Rectangle<int> cell (area.getX() + col * cellW,
                                    area.getY() + row * cellH,
                                    cellW, cellH);
         auto labelArea = cell.removeFromBottom (16);
-        knobs[i]->slider.setBounds (cell.reduced (6));
-        knobs[i]->label.setBounds (labelArea);
+        k->slider.setBounds (cell.reduced (6));
+        k->label.setBounds (labelArea);
+        ++idx;
     }
 }
