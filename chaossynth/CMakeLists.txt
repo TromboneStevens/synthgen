@@ -25,21 +25,29 @@ FetchContent_MakeAvailable(JUCE)
 # ---------------------------------------------------------------------------
 # Auto-install destination
 #
-# COPY_PLUGIN_AFTER_BUILD copies the built plugin into the system VST3 folder
-# after each build. On Windows that default is C:\Program Files\Common
-# Files\VST3, which needs Administrator rights and makes a normal build fail
-# with "Permission denied". Instead we point the VST3 copy at a per-user folder
-# that never needs admin. Add this same folder to FL Studio's plugin search
-# paths (see BUILDING_WINDOWS.md).
+# COPY_PLUGIN_AFTER_BUILD copies the built plugin into a VST3 folder after each
+# build. We copy to the standard system folder,
+# C:\Program Files\Common Files\VST3, because FL Studio scans it reliably by
+# default. That folder needs Administrator rights to write, so run the build
+# from an *Administrator* terminal (see BUILDING_WINDOWS.md) and the copy
+# succeeds with no prompt. A normal (non-admin) build still compiles fine; only
+# the final copy step would fail, and the .vst3 is still produced under build\.
+#
+# Override the destination if you want a different folder, e.g.:
+#   cmake -B build -DCHAOS_VST3_DEST="D:/MyVstPath" ...
 #
 # On macOS/Linux the JUCE defaults are per-user already, so leave them alone.
 # ---------------------------------------------------------------------------
 set(CHAOS_VST3_COPY_DIR "")
 if(WIN32)
-    # $ENV{LOCALAPPDATA} = C:\Users\<you>\AppData\Local
-    file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/Programs/Common/VST3" _chaos_user_vst3)
-    set(CHAOS_VST3_COPY_DIR "VST3_COPY_DIR;${_chaos_user_vst3}")
-    message(STATUS "ChaosSynth: VST3 will auto-install to ${_chaos_user_vst3}")
+    if(DEFINED CHAOS_VST3_DEST)
+        file(TO_CMAKE_PATH "${CHAOS_VST3_DEST}" _chaos_vst3_dest)
+    else()
+        file(TO_CMAKE_PATH "$ENV{CommonProgramFiles}/VST3" _chaos_vst3_dest)
+    endif()
+    set(CHAOS_VST3_COPY_DIR "VST3_COPY_DIR;${_chaos_vst3_dest}")
+    message(STATUS "ChaosSynth: VST3 will auto-install to ${_chaos_vst3_dest}")
+    message(STATUS "ChaosSynth: run the build from an Administrator terminal so the copy to Program Files succeeds")
 endif()
 
 # ---------------------------------------------------------------------------

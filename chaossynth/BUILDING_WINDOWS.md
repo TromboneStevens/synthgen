@@ -32,16 +32,32 @@ cd synthgen\chaossynth
 No Git? Download the repo ZIP from GitHub (green **Code → Download ZIP**),
 unzip it, and open a terminal in the `synthgen\chaossynth` folder.
 
-## Step 3 — Build (one command)
+## Step 3 — Build (as Administrator, one command)
 
-Open **"x64 Native Tools Command Prompt for VS 2022"** from the Start menu
-(this is a normal command prompt with the compiler already on PATH), `cd` into
-`synthgen\chaossynth`, then run:
+Because the build auto-installs into `C:\Program Files\Common Files\VST3`
+(write-protected), run it from an **Administrator** terminal so the copy step
+doesn't hit "Permission denied".
 
-```bat
-cmake -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target ChaosSynth_VST3
-```
+1. Start menu → find **"x64 Native Tools Command Prompt for VS 2022"** (or for
+   your VS version) → **right-click → Run as administrator**.
+2. `cd` into your project folder, e.g.:
+   ```bat
+   cd "C:\Users\dunde\Desktop\New folder (2)\synthgen\chaossynth"
+   ```
+3. Build:
+   ```bat
+   cmake -B build -G "Visual Studio 17 2022" -A x64
+   cmake --build build --config Release --target ChaosSynth_VST3
+   ```
+
+> On VS 18 use `-G "Visual Studio 18"` instead of `"Visual Studio 17 2022"`.
+>
+> Want to install somewhere that needs no admin? Pass a destination you own:
+> ```bat
+> cmake -B build -G "Visual Studio 18" -A x64 -DCHAOS_VST3_DEST="C:/MyPlugins/VST3"
+> ```
+> Then add that folder to FL's plugin search paths and build from a normal
+> terminal.
 
 - The **first** `cmake -B build` downloads JUCE (a few minutes — normal).
 - The build produces the plugin. When it finishes you'll find:
@@ -51,41 +67,37 @@ cmake --build build --config Release --target ChaosSynth_VST3
 
 ## Step 4 — Install the plugin for FL Studio
 
-**The build installs it for you automatically.** `CMakeLists.txt` is set to copy
-the built `ChaosSynth.vst3` into a per-user VST3 folder after every build:
+**The build installs it for you automatically** into the standard VST3 folder
+that FL Studio already scans by default:
 
 ```
-C:\Users\<you>\AppData\Local\Programs\Common\VST3\
+C:\Program Files\Common Files\VST3\
 ```
 
-This folder needs no Administrator rights, so the build never hits a
-"Permission denied" error (unlike `C:\Program Files\Common Files\VST3`). The
-configure step prints the exact path it will use
-(`ChaosSynth: VST3 will auto-install to ...`).
+That folder is write-protected, so you must run the build from an
+**Administrator terminal** (see Step 3b) for the auto-copy to succeed. Because
+FL scans this folder out of the box, you do **not** need to add any custom
+plugin search path.
 
-You only have to tell FL about this folder **once** (next step). After that,
-every rebuild drops the new plugin straight in.
+> **Why not AppData?** An earlier setup copied to a per-user AppData folder to
+> avoid the admin prompt, but FL Studio would not reliably scan it. The system
+> folder above is the one FL finds every time, so that is what we target.
 
-> Prefer the system folder instead? You can still copy
-> `build\ChaosSynth_artefacts\Release\VST3\ChaosSynth.vst3` into
-> `C:\Program Files\Common Files\VST3\` manually (Explorer will ask for admin
-> and you click Continue). But the per-user folder above is simpler.
+> If you ever can't use an admin terminal: a normal build still produces the
+> plugin at `build\ChaosSynth_artefacts\Release\VST3\ChaosSynth.vst3` (only the
+> final copy fails). Copy that folder into `C:\Program Files\Common Files\VST3\`
+> in Explorer — Windows prompts for admin, click **Continue**.
 
 ## Step 5 — Scan it in FL Studio
 
 1. FL Studio → **Options → Manage plugins**.
-2. Under **Plugin search paths**, add the per-user folder (click the folder
-   icon and browse to it, or paste it):
-   ```
-   C:\Users\<you>\AppData\Local\Programs\Common\VST3
-   ```
-   (Replace `<you>` with your Windows username, e.g. `dunde`. You only do this
-   once. `AppData` is a hidden folder — paste the path directly if you don't
-   see it.)
-3. Click **Find plugins** (a full/verified rescan).
-4. ChaosSynth appears in the plugin list. Add it to a channel, play some notes,
-   and smash the **RANDOMIZE** button. Drag the **CHAOS** slider up for wilder
-   results, and use the **FX** toggles to hear each effect in/out.
+2. Make sure `C:\Program Files\Common Files\VST3` is in the search paths (FL
+   includes it by default — no need to add a custom path).
+3. Toggle **Verify plugins** ON, then click **Find plugins** (full rescan).
+4. ChaosSynth appears as a **VST3 instrument/generator**. Search "chaos" in the
+   plugin picker, add it to a channel, play some notes, and smash the
+   **RANDOMIZE** button. Drag the **CHAOS** slider up for wilder results, and
+   use the **FX** toggles to hear each effect in/out.
 
 ---
 
