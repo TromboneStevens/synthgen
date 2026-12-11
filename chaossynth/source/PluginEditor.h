@@ -84,5 +84,19 @@ private:
     juce::Label modLabel { {}, "MOD MATRIX" };
     void addModRow (int slot);
 
+    // LFO tempo-sync controls: a toggle + division combo per LFO.
+    struct SyncCtl
+    {
+        juce::ToggleButton sync;
+        juce::ComboBox     division;
+        juce::Label        name;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>   syncAtt;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> divAtt;
+    };
+    SyncCtl lfo1Sync, lfo2SyncCtl;
+    juce::Label syncLabel { {}, "LFO SYNC" };
+    void setupSyncCtl (SyncCtl& c, const juce::String& label,
+                       const char* syncId, const char* divId);
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthEditor)
 };

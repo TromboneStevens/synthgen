@@ -120,7 +120,14 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     for (int i = 1; i <= chaos::params::kNumModSlots; ++i)
         addModRow (i);
 
-    setSize (860, 820);
+    // LFO tempo-sync controls.
+    syncLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    syncLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+    addAndMakeVisible (syncLabel);
+    setupSyncCtl (lfo1Sync,    "LFO1", chaos::params::lfoSync,  chaos::params::lfoDivision);
+    setupSyncCtl (lfo2SyncCtl, "LFO2", chaos::params::lfo2Sync, chaos::params::lfo2Division);
+
+    setSize (860, 860);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
@@ -208,6 +215,27 @@ void ChaosSynthEditor::refreshKitUI()
         c->button.setAlpha (kit ? 0.4f : 1.0f);
 }
 
+void ChaosSynthEditor::setupSyncCtl (SyncCtl& c, const juce::String& label,
+                                     const char* syncId, const char* divId)
+{
+    c.name.setText (label, juce::dontSendNotification);
+    c.name.setColour (juce::Label::textColourId, juce::Colours::white);
+    c.name.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (c.name);
+
+    c.sync.setButtonText ("Sync");
+    c.sync.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    addAndMakeVisible (c.sync);
+
+    c.division.addItemList ({ "1/1", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8D" }, 1);
+    addAndMakeVisible (c.division);
+
+    c.syncAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        processor.apvts, syncId, c.sync);
+    c.divAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processor.apvts, divId, c.division);
+}
+
 void ChaosSynthEditor::addModRow (int slot)
 {
     auto* row = new ModRow();
@@ -268,6 +296,20 @@ void ChaosSynthEditor::resized()
     fxLabel.setBounds (fxStrip.removeFromLeft (40));
     for (auto* t : fxToggles)
         t->button.setBounds (fxStrip.removeFromLeft (110).reduced (2));
+
+    // Bottom: LFO sync strip, then the mod matrix (4 rows).
+    auto syncArea = area.removeFromBottom (34);
+    syncArea.removeFromLeft (16);
+    syncLabel.setBounds (syncArea.removeFromLeft (80));
+    auto layoutSync = [&] (SyncCtl& c)
+    {
+        c.name.setBounds     (syncArea.removeFromLeft (48).reduced (2));
+        c.sync.setBounds     (syncArea.removeFromLeft (64).reduced (2));
+        c.division.setBounds (syncArea.removeFromLeft (70).reduced (2));
+        syncArea.removeFromLeft (10);
+    };
+    layoutSync (lfo1Sync);
+    layoutSync (lfo2SyncCtl);
 
     // Bottom: mod matrix (4 rows).
     auto modArea = area.removeFromBottom (140);

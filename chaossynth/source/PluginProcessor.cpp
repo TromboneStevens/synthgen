@@ -53,9 +53,15 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
 
+    juce::StringArray divisions { "1/1", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8D" };
+    p.push_back (std::make_unique<juce::AudioParameterBool> (lfoSync, "LFO Sync", false));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> (lfoDivision, "LFO Div", divisions, 3));
+
     p.push_back (std::make_unique<P> (lfo2Rate, "LFO2 Rate", logRange (0.05f, 30.0f), 4.0f));
     p.push_back (std::make_unique<P> (lfo2ToCutoff, "LFO2->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfo2ToPitch, "LFO2->Pitch", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (lfo2Sync, "LFO2 Sync", false));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> (lfo2Division, "LFO2 Div", divisions, 2));
 
     // Modulation matrix slots.
     juce::StringArray modSources { "LFO1", "LFO2", "AmpEnv", "FiltEnv", "Velocity" };
@@ -207,7 +213,14 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         for (int i = 0; i < synth.getNumVoices(); ++i)
             if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
                 v->hardReset();
+        // Flush every effect tail too, or the old patch keeps ringing through
+        // the delay/reverb/chorus/phaser after the voices are cut.
         reverb.reset();
+        chorus.reset();
+        phaser.reset();
+        delayLine.reset();
+        delayFeedbackState[0] = delayFeedbackState[1] = 0.0f;
+        monoHeldNote = -1;
     }
 
     // Merge any GUI pad hits into the incoming MIDI.
@@ -244,7 +257,32 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         midi.swapWith (mono);
     }
 
-    const auto params = gatherParams();
+    auto params = gatherParams();
+
+    // Tempo sync: if an LFO's Sync is on, override its rate (Hz) from the host
+    // BPM and the chosen musical division. One full LFO cycle == division's
+    // length in beats. Falls back to 120 BPM if the host reports none.
+    double bpm = 120.0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto hostBpm = pos->getBpm())
+                bpm = *hostBpm;
+    const float beatsPerSec = (float) (bpm / 60.0);
+
+    auto isOn = [this] (const char* id) { return apvts.getRawParameterValue (id)->load() >= 0.5f; };
+    if (isOn (chaos::params::lfoSync))
+    {
+        const int div = (int) apvts.getRawParameterValue (chaos::params::lfoDivision)->load();
+        const float beats = chaos::params::divisionBeats (div);
+        params.lfoRate = beatsPerSec / beats;   // cycles per second
+    }
+    if (isOn (chaos::params::lfo2Sync))
+    {
+        const int div = (int) apvts.getRawParameterValue (chaos::params::lfo2Division)->load();
+        const float beats = chaos::params::divisionBeats (div);
+        params.lfo2Rate = beatsPerSec / beats;
+    }
+
     for (int i = 0; i < synth.getNumVoices(); ++i)
         if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
         {

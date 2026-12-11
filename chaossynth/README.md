@@ -50,7 +50,9 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 
 ### Modulation
 
-Two LFOs (each routable to cutoff/pitch) plus a **4-slot modulation matrix**:
+Two LFOs (each routable to cutoff/pitch, each with optional **tempo sync** to a
+musical division — 1/1…1/16, triplet, dotted — locked to the host BPM) plus a
+**4-slot modulation matrix**:
 each slot routes a **source** (LFO1, LFO2, Amp Env, Filter Env, Velocity) to a
 **destination** (Cutoff, Pitch, Osc2 Level, FM, Pan, Volume) with a bipolar
 depth. This is what makes patches evolve and feel alive; the randomizer wires

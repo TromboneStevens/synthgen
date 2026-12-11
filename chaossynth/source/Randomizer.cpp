@@ -90,11 +90,20 @@ void Randomizer::randomizeMod (juce::AudioProcessorValueTreeState& apvts, float 
 {
     using namespace chaos::params;
 
+    // LFO 1: often tempo-synced to a musical division when there's movement,
+    // so rhythmic wobbles lock to the beat. Free-run otherwise.
+    const bool lfo1Sync = chaosChance (0.5f * movement, chaos * 0.5f + 0.3f);
+    setParam (apvts, lfoSync, lfo1Sync ? 1.0f : 0.0f);
+    setParam (apvts, lfoDivision, (float) pickWeighted ({1, 2, 3, 4}, {2, 3, 3, 2})); // 1/2..1/16
+
     // LFO 2.
     setParam (apvts, lfo2Rate, rangedLog (0.05f, 30.0f, 1.0f, 8.0f, chaos));
     setParam (apvts, lfo2ToCutoff, chaosChance (0.3f * movement + 0.1f, chaos)
                                        ? ranged (0.0f, 1.0f, 0.0f, 0.3f, chaos) : 0.0f);
     setParam (apvts, lfo2ToPitch, 0.0f);
+    const bool lfo2Sync_ = chaosChance (0.4f * movement, chaos * 0.5f + 0.3f);
+    setParam (apvts, lfo2Sync, lfo2Sync_ ? 1.0f : 0.0f);
+    setParam (apvts, lfo2Division, (float) pickWeighted ({1, 2, 3, 4}, {2, 3, 3, 2}));
 
     // Mod matrix: wire up each slot with a probability driven by movement.
     for (int i = 1; i <= kNumModSlots; ++i)

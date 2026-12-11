@@ -61,10 +61,34 @@ namespace chaos::params
     static constexpr auto monoMode      = "mono_mode";      // bool: 1 voice, legato
     static constexpr auto glideTime     = "glide_time";     // seconds (portamento)
 
+    // LFO 1 tempo sync -----------------------------------------------------
+    static constexpr auto lfoSync       = "lfo_sync";       // bool: snap rate to tempo
+    static constexpr auto lfoDivision   = "lfo_division";   // choice: musical division
+
     // Second LFO -----------------------------------------------------------
     static constexpr auto lfo2Rate      = "lfo2_rate";      // Hz (log)
     static constexpr auto lfo2ToCutoff  = "lfo2_to_cutoff"; // 0..1
     static constexpr auto lfo2ToPitch   = "lfo2_to_pitch";  // 0..1
+    static constexpr auto lfo2Sync      = "lfo2_sync";      // bool
+    static constexpr auto lfo2Division  = "lfo2_division";  // choice
+
+    // Musical divisions for synced LFOs (index order used by the choice param).
+    // Cycle length in beats (quarter notes): longest -> shortest.
+    static constexpr int kNumDivisions = 7;
+    inline float divisionBeats (int idx)
+    {
+        switch (idx)
+        {
+            case 0: return 4.0f;   // 1/1 (whole note = 4 beats)
+            case 1: return 2.0f;   // 1/2
+            case 2: return 1.0f;   // 1/4
+            case 3: return 0.5f;   // 1/8
+            case 4: return 0.25f;  // 1/16
+            case 5: return 1.0f / 3.0f * 2.0f; // 1/4 triplet (~0.667)
+            case 6: return 0.75f;  // 1/8 dotted
+            default: return 1.0f;
+        }
+    }
 
     // Modulation matrix: 4 slots. Each = source + destination + depth.
     // Sources:      0 LFO1  1 LFO2  2 AmpEnv  3 FilterEnv  4 Velocity
