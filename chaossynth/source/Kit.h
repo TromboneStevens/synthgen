@@ -42,13 +42,16 @@ namespace chaos::kit
         }
     }
 
-    /** Map an incoming MIDI note to a kit piece. Notes are routed to the
-        nearest piece around C4/D4/E4 so playing nearby keys still triggers
-        sensibly: <=61 -> Kick (C4/C#4), 62-63 -> Snare (D4/D#4), >=64 -> Hat. */
+    static constexpr int NoPiece = -1;
+
+    /** Map an incoming MIDI note to a kit piece, or NoPiece if the note is not
+        one of the three drum keys. In Kit mode only C4/D4/E4 make sound; every
+        other key is silent (the voice refuses to start). */
     inline int noteToPiece (int midiNote)
     {
-        if (midiNote <= 61) return Kick;
-        if (midiNote <= 63) return Snare;
-        return Hat;
+        if (midiNote == kKickNote)  return Kick;
+        if (midiNote == kSnareNote) return Snare;
+        if (midiNote == kHatNote)   return Hat;
+        return NoPiece;
     }
 }

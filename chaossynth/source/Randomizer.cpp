@@ -242,6 +242,10 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
     setParam (apvts, lfoToCutoff, ranged (0.0f, 1.0f, 0.0f, 0.3f, chaos));
     setParam (apvts, lfoToPitch, ranged (0.0f, 1.0f, 0.0f, 0.15f, chaos));
 
+    setParam (apvts, monoMode, chaosChance (0.2f, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, glideTime, chaosChance (0.3f, chaos)
+                                    ? rangedLog (0.01f, 0.5f, 0.02f, 0.15f, chaos) : 0.001f);
+
     // Unison + FM add width and timbral grit.
     setParam (apvts, unisonVoices, (float) pickWeighted ({1, 3, 5, 7}, {2, 3, 2, 2}));
     setParam (apvts, unisonDetune, ranged (0.0f, 1.0f, 0.1f, 0.4f, chaos));
@@ -297,6 +301,11 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvDecay, rangedLog (0.05f, 1.0f, 0.1f, 0.4f, chaos));
     setParam (apvts, fenvSustain, ranged (0.0f, 0.6f, 0.0f, 0.3f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.6f, 0.05f, 0.25f, chaos));
+
+    // Bass is frequently mono with a little glide for that classic slide.
+    setParam (apvts, monoMode, chaosChance (0.6f, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, glideTime, chaosChance (0.4f, chaos)
+                                    ? rangedLog (0.01f, 0.3f, 0.03f, 0.12f, chaos) : 0.001f);
 
     // Bass: keep the low end mono-ish (little/no unison width), optional FM
     // for growl.
@@ -358,6 +367,11 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvSustain, ranged (0.0f, 1.0f, 0.3f, 0.7f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.05f, 3.0f, 0.15f, 0.8f, chaos));
 
+    // Leads: sometimes mono + glide for expressive solo lines.
+    setParam (apvts, monoMode, chaosChance (0.35f, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, glideTime, chaosChance (0.4f, chaos)
+                                    ? rangedLog (0.01f, 0.4f, 0.03f, 0.15f, chaos) : 0.001f);
+
     // Leads: fat, wide supersaw stacks are the signature sound here.
     setParam (apvts, unisonVoices, (float) pickWeighted ({3, 5, 7}, {2, 3, 3}));
     setParam (apvts, unisonDetune, ranged (0.1f, 1.0f, 0.25f, 0.6f, chaos));
@@ -413,6 +427,10 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
     setParam (apvts, fenvDecay, rangedLog (0.03f, 0.6f, 0.06f, 0.25f, chaos));
     setParam (apvts, fenvSustain, ranged (0.0f, 0.3f, 0.0f, 0.1f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.5f, 0.05f, 0.2f, chaos));
+
+    // Plucks are polyphonic, no glide.
+    setParam (apvts, monoMode, 0.0f);
+    setParam (apvts, glideTime, 0.001f);
 
     // Plucks: some unison for width, FM gives nice metallic/bell plucks.
     setParam (apvts, unisonVoices, (float) pickWeighted ({1, 3, 5}, {2, 3, 2}));
@@ -500,8 +518,9 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
         setParam (apvts, ampRelease, rangedLog (0.01f, 0.3f, 0.03f, 0.15f, chaos));
     }
 
-    // Drums want focused mono hits: no unison. A little FM can add metallic
-    // character (useful for snares/metallic perc).
+    // Drums: polyphonic (so hits don't cut each other), no glide, no unison.
+    setParam (apvts, monoMode, 0.0f);
+    setParam (apvts, glideTime, 0.001f);
     setParam (apvts, unisonVoices, 1.0f);
     setParam (apvts, unisonDetune, 0.0f);
     setParam (apvts, unisonWidth, 0.0f);

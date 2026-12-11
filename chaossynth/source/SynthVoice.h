@@ -47,6 +47,7 @@ public:
         float unisonDetune = 0.2f;        // 0..1 detune spread
         float unisonWidth = 0.5f;         // 0..1 stereo spread
         float fmAmount = 0.0f;            // 0..1 osc1 -> osc2 phase modulation
+        float glideTime = 0.0f;           // seconds; 0 = instant pitch
     };
 
     static constexpr int kMaxUnison = 7;
@@ -84,7 +85,7 @@ public:
                           int startSample, int numSamples) override;
 
 private:
-    float waveSample (int waveType, float phase) const;
+    float waveSample (int waveType, float phase, float dt) const;
 
     double sampleRate = 44100.0;
 
@@ -107,7 +108,8 @@ private:
     float phase2 [kMaxUnison] = { 0.0f };
     float lfoPhase = 0.0f;
 
-    float midiNoteHz = 440.0f;
+    float midiNoteHz = 440.0f;       // smoothed (current) pitch for glide
+    float targetHz = 440.0f;         // target pitch
     float level = 0.0f;              // note velocity gain
 
     // Pitch envelope: an exponential drop from +pitchEnvAmt semitones to 0,

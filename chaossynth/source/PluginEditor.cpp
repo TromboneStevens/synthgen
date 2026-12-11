@@ -33,6 +33,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (unisonDetune, "Detune");
     addKnob (unisonWidth,  "Width");
     addKnob (fmAmount,     "FM");
+    addKnob (glideTime,    "Glide");
     addKnob (noiseLevel,   "Noise");
     addKnob (pitchEnvAmt,  "Pitch Env");
     addKnob (pitchEnvDecay,"Pitch Drop");
@@ -68,6 +69,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     fxLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
     addAndMakeVisible (fxLabel);
 
+    addFxToggle (monoMode, "Mono");
     addFxToggle (driveOn,  "Drive");
     addFxToggle (chorusOn, "Chorus");
     addFxToggle (phaserOn, "Phaser");

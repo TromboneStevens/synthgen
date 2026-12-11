@@ -25,19 +25,32 @@ void ChaosVoice::startNote (int midiNote, float velocity,
     // that choice is frozen for the whole note. Otherwise follow the live patch.
     if (kitMode && kit != nullptr)
     {
-        params = kit[chaos::kit::noteToPiece (midiNote)];
+        const int piece = chaos::kit::noteToPiece (midiNote);
+        if (piece == chaos::kit::NoPiece)
+        {
+            // Not a drum key in kit mode -> stay silent.
+            clearCurrentNote();
+            active = false;
+            return;
+        }
+        params = kit[piece];
         usingKitSnapshot = true;
         // A drum's pitch is a property of the piece, not the key played: the
         // note only SELECTS the drum. Use a fixed reference (A2, ~110 Hz) so a
         // kick is the same kick whether triggered from C1 or a pad, and the
         // piece's osc semitone offsets tune it from there.
-        midiNoteHz = 110.0f;
+        targetHz = 110.0f;
+        midiNoteHz = targetHz; // drums don't glide
     }
     else
     {
         params = liveParams;
         usingKitSnapshot = false;
-        midiNoteHz = (float) juce::MidiMessage::getMidiNoteInHertz (midiNote);
+        targetHz = (float) juce::MidiMessage::getMidiNoteInHertz (midiNote);
+        // Glide only when a note is already sounding and glide time > 0;
+        // otherwise snap so the first note of a phrase is in tune immediately.
+        if (! active || params.glideTime <= 0.0001f)
+            midiNoteHz = targetHz;
     }
     level = juce::jmax (0.1f, velocity);
 
@@ -93,19 +106,41 @@ void ChaosVoice::hardReset()
     clearCurrentNote();
 }
 
-float ChaosVoice::waveSample (int waveType, float phase) const
+float ChaosVoice::waveSample (int waveType, float phase, float dt) const
 {
-    // phase in [0,1). Naive (non-band-limited) shapes: cheap and, for a chaos
-    // synth, the extra aliasing grit is a feature more than a bug.
+    // phase in [0,1), dt = phase increment per sample. Saw/square use PolyBLEP
+    // to round off the discontinuities that cause aliasing ("fizz") on high
+    // notes, so the synth stays clean across the keyboard.
+    const float twoPi = juce::MathConstants<float>::twoPi;
+
+    // PolyBLEP correction around a discontinuity at t (phase) with step dt.
+    auto polyBlep = [dt] (float t) -> float
+    {
+        if (dt <= 0.0f) return 0.0f;
+        if (t < dt)            { t /= dt;        return t + t - t * t - 1.0f; }
+        else if (t > 1.0f - dt){ t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+        return 0.0f;
+    };
+
     switch (waveType)
     {
-        case 0: // sine
-            return std::sin (phase * juce::MathConstants<float>::twoPi);
-        case 1: // saw
-            return 2.0f * phase - 1.0f;
-        case 2: // square
-            return phase < 0.5f ? 1.0f : -1.0f;
-        case 3: // triangle
+        case 0: // sine (already band-limited)
+            return std::sin (phase * twoPi);
+        case 1: // saw, band-limited
+        {
+            float s = 2.0f * phase - 1.0f;
+            s -= polyBlep (phase);
+            return s;
+        }
+        case 2: // square, band-limited (two bleps, half-cycle apart)
+        {
+            float s = phase < 0.5f ? 1.0f : -1.0f;
+            s += polyBlep (phase);
+            float t2 = phase + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
+            s -= polyBlep (t2);
+            return s;
+        }
+        case 3: // triangle (low aliasing already; leave naive)
             return 4.0f * std::abs (phase - 0.5f) - 1.0f;
         default:
             return 0.0f;
@@ -162,6 +197,19 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
         const float pitchEnvSemis = pitchEnvValue;
         pitchEnvValue *= pitchEnvCoeff;
 
+        // Glide: exponentially ramp the current pitch toward the target.
+        if (midiNoteHz != targetHz)
+        {
+            if (params.glideTime <= 0.0001f)
+                midiNoteHz = targetHz;
+            else
+            {
+                const float coeff = std::exp (-1.0f / (params.glideTime * (float) sampleRate));
+                midiNoteHz = targetHz + (midiNoteHz - targetHz) * coeff;
+                if (std::abs (midiNoteHz - targetHz) < 0.01f) midiNoteHz = targetHz;
+            }
+        }
+
         const float pitchMod = params.lfoToPitch * lfo * 0.03f;
         const float envFactor = std::pow (2.0f, pitchEnvSemis / 12.0f);
         const float base1 = midiNoteHz * std::pow (2.0f, semi1 / 12.0f) * envFactor * (1.0f + pitchMod);
@@ -178,15 +226,17 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
 
             // Osc 1 (the modulator for FM).
             float& p1 = phase1[u];
-            p1 += base1 * detune * inc; if (p1 >= 1.0f) p1 -= 1.0f;
-            const float o1 = waveSample (params.osc1Wave, p1);
+            const float dt1 = base1 * detune * inc;
+            p1 += dt1; if (p1 >= 1.0f) p1 -= 1.0f;
+            const float o1 = waveSample (params.osc1Wave, p1, dt1);
 
             // Osc 2, phase-modulated by osc 1 (FM) when fmDepth > 0.
             float& p2 = phase2[u];
-            p2 += base2 * detune * inc; if (p2 >= 1.0f) p2 -= 1.0f;
+            const float dt2 = base2 * detune * inc;
+            p2 += dt2; if (p2 >= 1.0f) p2 -= 1.0f;
             float modPhase = p2 + o1 * fmDepth;
             modPhase -= std::floor (modPhase);               // wrap to [0,1)
-            const float o2 = waveSample (params.osc2Wave, modPhase);
+            const float o2 = waveSample (params.osc2Wave, modPhase, dt2);
 
             const float mixed = o1 * params.osc1Level + o2 * params.osc2Level;
 

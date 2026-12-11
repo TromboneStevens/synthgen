@@ -57,6 +57,10 @@ namespace chaos::params
     // FM: osc 1 modulates osc 2's phase -> metallic / bell / gritty tones.
     static constexpr auto fmAmount      = "fm_amount";      // 0..1
 
+    // Voice behaviour ------------------------------------------------------
+    static constexpr auto monoMode      = "mono_mode";      // bool: 1 voice, legato
+    static constexpr auto glideTime     = "glide_time";     // seconds (portamento)
+
     // Noise + pitch envelope (the two ingredients that make real percussion) -
     static constexpr auto noiseLevel    = "noise_level";    // 0..1 white-noise osc
     static constexpr auto pitchEnvAmt   = "pitch_env_amt";  // semitones added at note start, decays to 0

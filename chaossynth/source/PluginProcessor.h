@@ -81,6 +81,9 @@ private:
     // click plays a note on the audio thread safely.
     juce::MidiMessageCollector midiCollector;
 
+    // Mono mode: the note currently held, so a new note-on can release it.
+    int monoHeldNote = -1;
+
     // Processor-level effects, chained: chorus -> phaser -> delay -> reverb.
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Phaser<float> phaser;

@@ -57,6 +57,8 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (unisonDetune, "Detune", Range (0.0f, 1.0f), 0.2f));
     p.push_back (std::make_unique<P> (unisonWidth, "Width", Range (0.0f, 1.0f), 0.5f));
     p.push_back (std::make_unique<P> (fmAmount, "FM", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (monoMode, "Mono", false));
+    p.push_back (std::make_unique<P> (glideTime, "Glide", logRange (0.001f, 1.0f), 0.001f));
 
     p.push_back (std::make_unique<P> (noiseLevel, "Noise", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (pitchEnvAmt, "Pitch Env", Range (0.0f, 48.0f), 0.0f));
@@ -155,6 +157,7 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
     p.unisonDetune = get (unisonDetune);
     p.unisonWidth = get (unisonWidth);
     p.fmAmount = get (fmAmount);
+    p.glideTime = get (glideTime);
     // Drive toggle bypasses the stage without disturbing the rolled amount.
     p.drive = (get (driveOn) >= 0.5f) ? get (driveAmt) : 0.0f;
     return p;
@@ -179,6 +182,37 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     // Merge any GUI pad hits into the incoming MIDI.
     midiCollector.removeNextBlockOfMessages (midi, buffer.getNumSamples());
+
+    // Mono mode (not in kit mode): collapse to a single sounding note by
+    // injecting a note-off for the previously held note before each new
+    // note-on, so only the latest note plays (and glides to it).
+    if (! kitMode && apvts.getRawParameterValue (chaos::params::monoMode)->load() >= 0.5f)
+    {
+        juce::MidiBuffer mono;
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            const int sample = meta.samplePosition;
+            if (m.isNoteOn())
+            {
+                if (monoHeldNote >= 0 && monoHeldNote != m.getNoteNumber())
+                    mono.addEvent (juce::MidiMessage::noteOff (m.getChannel(), monoHeldNote), sample);
+                monoHeldNote = m.getNoteNumber();
+                mono.addEvent (m, sample);
+            }
+            else if (m.isNoteOff())
+            {
+                if (m.getNoteNumber() == monoHeldNote)
+                    monoHeldNote = -1;
+                mono.addEvent (m, sample);
+            }
+            else
+            {
+                mono.addEvent (m, sample);
+            }
+        }
+        midi.swapWith (mono);
+    }
 
     const auto params = gatherParams();
     for (int i = 0; i < synth.getNumVoices(); ++i)
