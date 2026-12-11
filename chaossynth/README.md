@@ -37,9 +37,28 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 ## Using it
 
 1. Load ChaosSynth on an instrument channel and play some notes.
-2. Hit **RANDOMIZE** for a new patch. Keep hitting it.
-3. Drag **CHAOS** up for wilder results, down for tamer ones.
-4. Tweak any knob by hand; your edits stick until the next randomize.
+2. Click a **category dice** — **Bass / Lead / Pluck / Drum / Random** — to
+   select that sound type and instantly roll a patch of it. The selected
+   category stays highlighted.
+3. Hit **RANDOMIZE** to re-roll a new patch *in the current category*.
+4. Drag **CHAOS** up for wilder results, down for tamer ones.
+5. Use the **FX** toggles to hear each effect in/out.
+6. Tweak any knob by hand; your edits stick until the next randomize.
+
+### Categories
+
+Each category constrains the same engine to a different musical range:
+
+| Category | Character |
+|---|---|
+| **Bass** | Low octave, low-pass, tight punchy envelopes, mostly dry |
+| **Lead** | Bright/cutting, open filter, detuned width, long tails, movement + reverb |
+| **Pluck** | Short percussive-tonal hits: fast attack, short decay, ~zero sustain |
+| **Drum** | Very short zero-sustain hits with a strong filter drop for a punchy transient |
+| **Random** | Anything goes across the full ranges |
+
+The **CHAOS** slider still applies within a category: low keeps it to the safe
+heart of that sound, high pushes toward the edges of what the category allows.
 
 Patch state saves/loads with your DAW project like any plugin.
 

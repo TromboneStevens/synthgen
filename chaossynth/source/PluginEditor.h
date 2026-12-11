@@ -49,5 +49,16 @@ private:
     juce::OwnedArray<FxToggle> fxToggles;
     juce::Label fxLabel { {}, "FX" };
 
+    // Category buttons: each selects a sound type and rolls a patch of it.
+    void addCategoryButton (Randomizer::Category category, const juce::String& text);
+    void refreshCategoryHighlight();
+    struct CatButton
+    {
+        juce::TextButton button;
+        Randomizer::Category category;
+    };
+    juce::OwnedArray<CatButton> categoryButtons;
+    juce::Label categoryLabel { {}, "DICE:" };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthEditor)
 };

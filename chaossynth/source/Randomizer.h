@@ -8,35 +8,45 @@
 
     Writes fresh values into every DSP parameter of the tree. How far each
     value strays from a tame "sweet spot" is scaled by the chaos amount
-    (0 = safe and musical, 1 = unhinged). This is the C++ port of the Python
-    randomizer's idea: bounded, perceptually-scaled sampling, with a single
-    intensity control.
+    (0 = safe and musical, 1 = unhinged).
 
-    A chaos value blends between a narrow "safe" range and the parameter's full
-    legal range, so the same call is gentle at 0.2 and wild at 0.9.
+    Randomization is category-aware: Bass, Lead, Pluck, and Drum each constrain
+    the same parameters to a different musical range (low mono bass, bright
+    cutting leads, short plucks, punchy percussion), while Random lets anything
+    happen. This mirrors the category "profiles" from the earlier Python tool.
 */
 class Randomizer
 {
 public:
+    enum class Category { Random, Bass, Lead, Pluck, Drum };
+
     Randomizer();
 
-    /** Randomize all DSP parameters. chaos in [0,1]. Thread: message thread. */
-    void randomize (juce::AudioProcessorValueTreeState& apvts, float chaos);
+    /** Randomize all DSP parameters for a category. chaos in [0,1]. */
+    void randomize (juce::AudioProcessorValueTreeState& apvts,
+                    Category category, float chaos);
 
-    /** Reseed for reproducibility (optional). */
     void setSeed (unsigned int seed) { rng.seed (seed); }
 
-private:
-    // Linear sample blended between a safe sub-range and the full range.
-    float ranged (float lo, float hi, float safeLo, float safeHi, float chaos);
-    // Log-uniform variant (for frequencies / times).
-    float rangedLog (float lo, float hi, float safeLo, float safeHi, float chaos);
-    // Weighted coin: probability of "true" rises with chaos.
-    bool chaosChance (float baseProb, float chaos);
-    int  pickInt (int lo, int hi);
+    static const char* categoryName (Category c);
 
-    void setParam (juce::AudioProcessorValueTreeState& apvts,
-                   const juce::String& id, float value01OrRaw);
+private:
+    // --- sampling helpers -------------------------------------------------
+    float ranged (float lo, float hi, float safeLo, float safeHi, float chaos);
+    float rangedLog (float lo, float hi, float safeLo, float safeHi, float chaos);
+    bool  chaosChance (float baseProb, float chaos);
+    int   pickInt (int lo, int hi);
+    int   pickWeighted (std::initializer_list<int> values,
+                        std::initializer_list<float> weights);
+    void  setParam (juce::AudioProcessorValueTreeState& apvts,
+                    const juce::String& id, float raw);
+
+    // --- per-category patch builders -------------------------------------
+    void randomizeRandom (juce::AudioProcessorValueTreeState&, float chaos);
+    void randomizeBass   (juce::AudioProcessorValueTreeState&, float chaos);
+    void randomizeLead   (juce::AudioProcessorValueTreeState&, float chaos);
+    void randomizePluck  (juce::AudioProcessorValueTreeState&, float chaos);
+    void randomizeDrum   (juce::AudioProcessorValueTreeState&, float chaos);
 
     std::mt19937 rng;
     std::uniform_real_distribution<float> uni { 0.0f, 1.0f };

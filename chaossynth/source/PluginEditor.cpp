@@ -59,7 +59,20 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addFxToggle (driveOn,  "Drive");
     addFxToggle (reverbOn, "Reverb");
 
-    setSize (720, 500);
+    // Category dice buttons.
+    categoryLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    categoryLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+    categoryLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (categoryLabel);
+
+    addCategoryButton (Randomizer::Category::Bass,   "Bass");
+    addCategoryButton (Randomizer::Category::Lead,   "Lead");
+    addCategoryButton (Randomizer::Category::Pluck,  "Pluck");
+    addCategoryButton (Randomizer::Category::Drum,   "Drum");
+    addCategoryButton (Randomizer::Category::Random, "Random");
+    refreshCategoryHighlight();
+
+    setSize (720, 540);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
@@ -94,6 +107,33 @@ void ChaosSynthEditor::addFxToggle (const juce::String& paramID, const juce::Str
     fxToggles.add (t);
 }
 
+void ChaosSynthEditor::addCategoryButton (Randomizer::Category category,
+                                          const juce::String& text)
+{
+    auto* c = new CatButton();
+    c->category = category;
+    c->button.setButtonText (text);
+    c->button.onClick = [this, category]
+    {
+        processor.randomizeAs (category);  // select + roll in one click
+        refreshCategoryHighlight();
+    };
+    addAndMakeVisible (c->button);
+    categoryButtons.add (c);
+}
+
+void ChaosSynthEditor::refreshCategoryHighlight()
+{
+    const auto active = processor.getCategory();
+    for (auto* c : categoryButtons)
+    {
+        const bool on = (c->category == active);
+        c->button.setColour (juce::TextButton::buttonColourId,
+                             on ? juce::Colour (0xff8e2de2)
+                                : juce::Colour (0xff3a2a55));
+    }
+}
+
 void ChaosSynthEditor::paint (juce::Graphics& g)
 {
     juce::ColourGradient grad (juce::Colour (0xff1b1030), 0, 0,
@@ -116,6 +156,13 @@ void ChaosSynthEditor::resized()
     randomizeButton.setBounds (top.removeFromLeft (150).reduced (6));
     chaosLabel.setBounds (top.removeFromLeft (60));
     chaosSlider.setBounds (top.reduced (6));
+
+    // Category dice row.
+    auto catStrip = area.removeFromTop (34);
+    catStrip.removeFromLeft (16);
+    categoryLabel.setBounds (catStrip.removeFromLeft (52));
+    for (auto* c : categoryButtons)
+        c->button.setBounds (catStrip.removeFromLeft (100).reduced (3));
 
     // FX bypass strip.
     auto fxStrip = area.removeFromTop (34);

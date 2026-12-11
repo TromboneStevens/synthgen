@@ -167,7 +167,13 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 void ChaosSynthProcessor::randomizeNow()
 {
     const float c = apvts.getRawParameterValue (chaos::params::chaos)->load();
-    randomizer.randomize (apvts, c);
+    randomizer.randomize (apvts, currentCategory, c);
+}
+
+void ChaosSynthProcessor::randomizeAs (Randomizer::Category category)
+{
+    currentCategory = category;
+    randomizeNow();
 }
 
 juce::AudioProcessorEditor* ChaosSynthProcessor::createEditor()

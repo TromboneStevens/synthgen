@@ -43,7 +43,12 @@ public:
 
     // Exposed to the editor.
     juce::AudioProcessorValueTreeState apvts;
-    void randomizeNow();                       // called by the dice button
+
+    // Re-roll the currently selected category.
+    void randomizeNow();
+    // Select a category and immediately roll a patch of that type.
+    void randomizeAs (Randomizer::Category category);
+    Randomizer::Category getCategory() const { return currentCategory; }
 
 private:
     ChaosVoice::Params gatherParams();         // read tree -> plain struct
@@ -52,6 +57,7 @@ private:
     static constexpr int kNumVoices = 8;
 
     Randomizer randomizer;
+    Randomizer::Category currentCategory { Randomizer::Category::Random };
 
     // Processor-level effects.
     juce::dsp::Reverb reverb;
