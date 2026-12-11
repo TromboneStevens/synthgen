@@ -38,6 +38,10 @@ public:
 
         float lfoRate = 2.0f, lfoToCutoff = 0.0f, lfoToPitch = 0.0f;
         float drive = 0.0f;
+
+        float noiseLevel = 0.0f;          // white-noise osc level (snares/hats)
+        float pitchEnvAmt = 0.0f;         // semitones added at note start
+        float pitchEnvDecay = 0.08f;      // seconds for the pitch drop
     };
 
     ChaosVoice();
@@ -49,6 +53,9 @@ public:
 
     void prepare (const juce::dsp::ProcessSpec& spec);
     void setParams (const Params& p) { params = p; }
+
+    /** Immediately silence this voice with no tail-off (used on randomize). */
+    void hardReset();
 
     void startNote (int midiNote, float velocity,
                     juce::SynthesiserSound*, int currentPitchWheel) override;
@@ -73,10 +80,16 @@ private:
     float midiNoteHz = 440.0f;
     float level = 0.0f;              // note velocity gain
 
+    // Pitch envelope: an exponential drop from +pitchEnvAmt semitones to 0,
+    // retriggered on each note. This is what gives kicks/toms their "thump".
+    float pitchEnvValue = 0.0f;      // current extra semitones (decays to 0)
+    float pitchEnvCoeff = 0.0f;      // per-sample decay multiplier
+
     juce::ADSR ampEnv, filterEnv;
     juce::ADSR::Parameters ampEnvParams, filterEnvParams;
 
     juce::dsp::StateVariableTPTFilter<float> filter;
+    juce::Random noise;              // white-noise source
 
     bool active = false;
 };

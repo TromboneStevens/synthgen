@@ -121,6 +121,13 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
     setParam (apvts, lfoToCutoff, ranged (0.0f, 1.0f, 0.0f, 0.3f, chaos));
     setParam (apvts, lfoToPitch, ranged (0.0f, 1.0f, 0.0f, 0.15f, chaos));
 
+    // Noise and pitch-env occasionally, scaled by chaos, for extra variety.
+    setParam (apvts, noiseLevel, chaosChance (0.3f, chaos)
+                                     ? ranged (0.0f, 1.0f, 0.1f, 0.4f, chaos) : 0.0f);
+    setParam (apvts, pitchEnvAmt, chaosChance (0.3f, chaos)
+                                     ? ranged (0.0f, 36.0f, 2.0f, 12.0f, chaos) : 0.0f);
+    setParam (apvts, pitchEnvDecay, rangedLog (0.01f, 0.5f, 0.05f, 0.2f, chaos));
+
     setParam (apvts, driveOn, chaosChance (0.3f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 1.0f, 0.15f, 0.5f, chaos));
     setParam (apvts, reverbOn, chaosChance (0.4f, chaos) ? 1.0f : 0.0f);
@@ -163,6 +170,13 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvDecay, rangedLog (0.05f, 1.0f, 0.1f, 0.4f, chaos));
     setParam (apvts, fenvSustain, ranged (0.0f, 0.6f, 0.0f, 0.3f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.6f, 0.05f, 0.25f, chaos));
+
+    // Bass stays tonal: no noise, no pitch drop (reset in case a Drum roll
+    // left these high).
+    setParam (apvts, noiseLevel, 0.0f);
+    setParam (apvts, pitchEnvAmt, chaosChance (0.15f, chaos)
+                                     ? ranged (0.0f, 12.0f, 1.0f, 5.0f, chaos) : 0.0f);
+    setParam (apvts, pitchEnvDecay, 0.05f);
 
     // Little LFO movement on bass by default.
     setParam (apvts, lfoRate, rangedLog (0.1f, 12.0f, 1.0f, 5.0f, chaos));
@@ -210,6 +224,11 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvSustain, ranged (0.0f, 1.0f, 0.3f, 0.7f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.05f, 3.0f, 0.15f, 0.8f, chaos));
 
+    // Leads stay tonal: no noise/pitch drop.
+    setParam (apvts, noiseLevel, 0.0f);
+    setParam (apvts, pitchEnvAmt, 0.0f);
+    setParam (apvts, pitchEnvDecay, 0.05f);
+
     // Leads love movement.
     setParam (apvts, lfoRate, rangedLog (0.1f, 20.0f, 3.0f, 7.0f, chaos));
     setParam (apvts, lfoToCutoff, ranged (0.0f, 1.0f, 0.05f, 0.4f, chaos));
@@ -254,6 +273,12 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
     setParam (apvts, fenvSustain, ranged (0.0f, 0.3f, 0.0f, 0.1f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.5f, 0.05f, 0.2f, chaos));
 
+    // Plucks stay tonal.
+    setParam (apvts, noiseLevel, chaosChance (0.1f, chaos)
+                                     ? ranged (0.0f, 0.3f, 0.05f, 0.15f, chaos) : 0.0f);
+    setParam (apvts, pitchEnvAmt, 0.0f);
+    setParam (apvts, pitchEnvDecay, 0.05f);
+
     setParam (apvts, lfoRate, rangedLog (0.1f, 12.0f, 1.0f, 5.0f, chaos));
     setParam (apvts, lfoToCutoff, ranged (0.0f, 0.5f, 0.0f, 0.1f, chaos));
     setParam (apvts, lfoToPitch, ranged (0.0f, 0.3f, 0.0f, 0.03f, chaos));
@@ -272,35 +297,68 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
 {
     using namespace chaos::params;
 
-    // Sine/triangle = tonal kick/tom body; saw/square = noisier perc.
-    setParam (apvts, osc1Wave, (float) pickWeighted ({0, 3, 2, 1}, {4, 3, 2, 2}));
-    setParam (apvts, osc1Level, ranged (0.3f, 1.0f, 0.7f, 0.95f, chaos));
-    setParam (apvts, osc1Semi, (float) pickWeighted ({-24, -12, -12, 0}, {2, 3, 3, 1}));
+    // Decide the drum type: tonal (kick/tom) vs noisy (snare/hat). This is the
+    // key to sounding like a drum instead of a synth -- the two use completely
+    // different ingredients.
+    const bool noisy = chaosChance (0.4f, chaos * 0.5f + 0.2f); // ~snare/hat
 
-    setParam (apvts, osc2Wave, (float) pickInt (0, 3));
-    setParam (apvts, osc2Level, ranged (0.0f, 0.8f, 0.2f, 0.5f, chaos));
-    setParam (apvts, osc2Semi, (float) pickWeighted ({-24, -12, 7, 19}, {2, 2, 1, 1}));
-    setParam (apvts, osc2Detune, ranged (-50.0f, 50.0f, -10.0f, 10.0f, chaos));
+    if (noisy)
+    {
+        // --- Snare / hat: mostly filtered noise, short, often band/high-pass.
+        setParam (apvts, osc1Wave, (float) pickInt (0, 3));
+        setParam (apvts, osc1Level, ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos)); // bit of tone
+        setParam (apvts, osc1Semi, (float) pickWeighted ({-12, 0, 12}, {1, 2, 1}));
+        setParam (apvts, osc2Level, 0.0f);
+        setParam (apvts, osc2Semi, 0.0f);
+        setParam (apvts, osc2Detune, 0.0f);
 
-    setParam (apvts, filterType, 0.0f); // LP
-    setParam (apvts, filterCutoff, rangedLog (80.0f, 8000.0f, 300.0f, 2000.0f, chaos));
-    setParam (apvts, filterRes, ranged (0.0f, 0.8f, 0.1f, 0.4f, chaos));
-    // Big downward sweep = that "pew/thump" transient.
-    setParam (apvts, filterEnvAmt, ranged (0.3f, 1.0f, 0.6f, 1.0f, chaos));
+        setParam (apvts, noiseLevel, ranged (0.3f, 1.0f, 0.6f, 0.9f, chaos)); // the body
+        setParam (apvts, pitchEnvAmt, 0.0f);
+        setParam (apvts, pitchEnvDecay, 0.05f);
 
-    // Extremely short amp with no sustain -- a hit, not a note.
-    setParam (apvts, ampAttack, rangedLog (0.0005f, 0.01f, 0.0005f, 0.003f, chaos));
-    setParam (apvts, ampDecay, rangedLog (0.03f, 0.5f, 0.05f, 0.25f, chaos));
-    setParam (apvts, ampSustain, 0.0f);
-    setParam (apvts, ampRelease, rangedLog (0.01f, 0.3f, 0.03f, 0.15f, chaos));
+        // High-pass/band-pass for hats, more open for snares.
+        setParam (apvts, filterType, (float) pickWeighted ({2, 1, 0}, {3, 2, 1}));
+        setParam (apvts, filterCutoff, rangedLog (300.0f, 12000.0f, 2000.0f, 8000.0f, chaos));
+        setParam (apvts, filterRes, ranged (0.0f, 0.7f, 0.1f, 0.4f, chaos));
+        setParam (apvts, filterEnvAmt, ranged (-0.5f, 0.8f, 0.0f, 0.4f, chaos));
 
-    // Fast filter blip; combined with high filterEnvAmt gives a pitch-like drop.
+        setParam (apvts, ampAttack, rangedLog (0.0003f, 0.005f, 0.0003f, 0.002f, chaos));
+        setParam (apvts, ampDecay, rangedLog (0.02f, 0.4f, 0.03f, 0.15f, chaos)); // hat=short
+        setParam (apvts, ampSustain, 0.0f);
+        setParam (apvts, ampRelease, rangedLog (0.01f, 0.25f, 0.02f, 0.1f, chaos));
+    }
+    else
+    {
+        // --- Kick / tom: a tonal body with a fast DOWNWARD pitch drop.
+        setParam (apvts, osc1Wave, (float) pickWeighted ({0, 3}, {4, 2})); // sine/tri body
+        setParam (apvts, osc1Level, ranged (0.5f, 1.0f, 0.8f, 0.95f, chaos));
+        setParam (apvts, osc1Semi, (float) pickWeighted ({-36, -24, -24, -12}, {1, 3, 3, 2}));
+        setParam (apvts, osc2Level, ranged (0.0f, 0.5f, 0.0f, 0.2f, chaos));
+        setParam (apvts, osc2Semi, (float) pickWeighted ({-24, -12, 0}, {2, 2, 1}));
+        setParam (apvts, osc2Detune, ranged (-20.0f, 20.0f, -5.0f, 5.0f, chaos));
+
+        setParam (apvts, noiseLevel, ranged (0.0f, 0.3f, 0.0f, 0.08f, chaos)); // tiny click
+        // The signature move: start +12..+36 semitones and drop in 20-120 ms.
+        setParam (apvts, pitchEnvAmt, ranged (6.0f, 48.0f, 18.0f, 36.0f, chaos));
+        setParam (apvts, pitchEnvDecay, rangedLog (0.01f, 0.25f, 0.03f, 0.09f, chaos));
+
+        setParam (apvts, filterType, 0.0f); // LP
+        setParam (apvts, filterCutoff, rangedLog (80.0f, 4000.0f, 300.0f, 1200.0f, chaos));
+        setParam (apvts, filterRes, ranged (0.0f, 0.6f, 0.1f, 0.3f, chaos));
+        setParam (apvts, filterEnvAmt, ranged (0.0f, 0.8f, 0.2f, 0.5f, chaos));
+
+        setParam (apvts, ampAttack, rangedLog (0.0005f, 0.008f, 0.0005f, 0.002f, chaos));
+        setParam (apvts, ampDecay, rangedLog (0.05f, 0.6f, 0.1f, 0.35f, chaos));
+        setParam (apvts, ampSustain, 0.0f);
+        setParam (apvts, ampRelease, rangedLog (0.01f, 0.3f, 0.03f, 0.15f, chaos));
+    }
+
+    // Shared drum envelope/mod tails.
     setParam (apvts, fenvAttack, rangedLog (0.0005f, 0.008f, 0.0005f, 0.002f, chaos));
-    setParam (apvts, fenvDecay, rangedLog (0.015f, 0.2f, 0.03f, 0.1f, chaos));
+    setParam (apvts, fenvDecay, rangedLog (0.015f, 0.25f, 0.03f, 0.12f, chaos));
     setParam (apvts, fenvSustain, 0.0f);
     setParam (apvts, fenvRelease, rangedLog (0.01f, 0.2f, 0.02f, 0.08f, chaos));
 
-    // Pitch LFO off for drums (keep the hit clean) unless chaos pushes it.
     setParam (apvts, lfoRate, rangedLog (1.0f, 30.0f, 4.0f, 12.0f, chaos));
     setParam (apvts, lfoToCutoff, ranged (0.0f, 0.4f, 0.0f, 0.1f, chaos));
     setParam (apvts, lfoToPitch, ranged (0.0f, 0.3f, 0.0f, 0.02f, chaos));

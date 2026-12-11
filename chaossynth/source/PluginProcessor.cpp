@@ -53,6 +53,10 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
 
+    p.push_back (std::make_unique<P> (noiseLevel, "Noise", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (pitchEnvAmt, "Pitch Env", Range (0.0f, 48.0f), 0.0f));
+    p.push_back (std::make_unique<P> (pitchEnvDecay, "Pitch Drop", logRange (0.005f, 1.0f), 0.08f));
+
     p.push_back (std::make_unique<juce::AudioParameterBool> (driveOn, "Drive On", false));
     p.push_back (std::make_unique<P> (driveAmt, "Drive", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<juce::AudioParameterBool> (reverbOn, "Reverb On", false));
@@ -125,6 +129,9 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
     p.lfoRate = get (lfoRate);
     p.lfoToCutoff = get (lfoToCutoff);
     p.lfoToPitch = get (lfoToPitch);
+    p.noiseLevel = get (noiseLevel);
+    p.pitchEnvAmt = get (pitchEnvAmt);
+    p.pitchEnvDecay = get (pitchEnvDecay);
     // Drive toggle bypasses the stage without disturbing the rolled amount.
     p.drive = (get (driveOn) >= 0.5f) ? get (driveAmt) : 0.0f;
     return p;
@@ -135,6 +142,17 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
+
+    // Hard-cut all voices if a randomize just requested it (no tail-off), so
+    // the old patch stops instantly instead of ringing into the new one.
+    if (panicRequested.exchange (false))
+    {
+        synth.allNotesOff (0, false);
+        for (int i = 0; i < synth.getNumVoices(); ++i)
+            if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
+                v->hardReset();
+        reverb.reset();
+    }
 
     const auto params = gatherParams();
     for (int i = 0; i < synth.getNumVoices(); ++i)
@@ -168,6 +186,10 @@ void ChaosSynthProcessor::randomizeNow()
 {
     const float c = apvts.getRawParameterValue (chaos::params::chaos)->load();
     randomizer.randomize (apvts, currentCategory, c);
+    // Hard-cut any sounding voices so the previous patch's tail does not ring
+    // over the new sound. The actual kill happens at the top of the next
+    // processBlock (audio thread) to stay thread-safe.
+    panicRequested.store (true);
 }
 
 void ChaosSynthProcessor::randomizeAs (Randomizer::Category category)

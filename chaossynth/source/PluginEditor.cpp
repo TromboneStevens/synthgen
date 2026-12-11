@@ -29,6 +29,9 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (lfoRate,      "LFO Rate");
     addKnob (lfoToCutoff,  "LFO>Cut");
     addKnob (lfoToPitch,   "LFO>Pit");
+    addKnob (noiseLevel,   "Noise");
+    addKnob (pitchEnvAmt,  "Pitch Env");
+    addKnob (pitchEnvDecay,"Pitch Drop");
     addKnob (driveAmt,     "Drive");
     addKnob (reverbMix,    "Reverb");
     addKnob (masterGain,   "Master");

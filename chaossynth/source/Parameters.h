@@ -49,6 +49,11 @@ namespace chaos::params
     static constexpr auto lfoToCutoff   = "lfo_to_cutoff";  // 0..1
     static constexpr auto lfoToPitch    = "lfo_to_pitch";   // 0..1
 
+    // Noise + pitch envelope (the two ingredients that make real percussion) -
+    static constexpr auto noiseLevel    = "noise_level";    // 0..1 white-noise osc
+    static constexpr auto pitchEnvAmt   = "pitch_env_amt";  // semitones added at note start, decays to 0
+    static constexpr auto pitchEnvDecay = "pitch_env_decay";// seconds (the kick "drop" time)
+
     // Effects --------------------------------------------------------------
     // Each effect has an on/off toggle plus its amount. The toggle bypasses
     // without disturbing the amount, so you can audition the dry synth and

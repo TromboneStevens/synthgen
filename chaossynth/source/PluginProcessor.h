@@ -59,6 +59,10 @@ private:
     Randomizer randomizer;
     Randomizer::Category currentCategory { Randomizer::Category::Random };
 
+    // Set by randomize (message thread), consumed in processBlock (audio
+    // thread) to hard-cut sounding voices so patches never overlap.
+    std::atomic<bool> panicRequested { false };
+
     // Processor-level effects.
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParams;

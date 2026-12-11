@@ -21,6 +21,15 @@ void ChaosVoice::startNote (int midiNote, float velocity,
     phase1 = phase2 = 0.0f;
     lfoPhase = 0.0f;
 
+    // Trigger the pitch envelope: start at +pitchEnvAmt semitones and decay
+    // exponentially to 0 over pitchEnvDecay seconds (per-sample multiplier
+    // reaching ~1% after the decay time).
+    pitchEnvValue = params.pitchEnvAmt;
+    {
+        const float t = juce::jmax (0.0005f, params.pitchEnvDecay);
+        pitchEnvCoeff = std::exp (-1.0f / (t * (float) sampleRate) * 4.6f); // ~99% in t
+    }
+
     ampEnvParams  = { params.ampA, params.ampD, params.ampS, params.ampR };
     filterEnvParams = { params.fA, params.fD, params.fS, params.fR };
     ampEnv.setParameters (ampEnvParams);
@@ -43,6 +52,15 @@ void ChaosVoice::stopNote (float, bool allowTailOff)
         clearCurrentNote();
         active = false;
     }
+}
+
+void ChaosVoice::hardReset()
+{
+    ampEnv.reset();
+    filterEnv.reset();
+    filter.reset();
+    active = false;
+    clearCurrentNote();
 }
 
 float ChaosVoice::waveSample (int waveType, float phase) const
@@ -97,16 +115,25 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
         lfoPhase += lfoInc;
         if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
 
-        // Pitch: base note + per-osc semitone offset + LFO vibrato.
+        // Pitch envelope (decaying extra semitones) -> the percussion "drop".
+        const float pitchEnvSemis = pitchEnvValue;
+        pitchEnvValue *= pitchEnvCoeff;
+
+        // Pitch: base note + per-osc semitone offset + pitch env + LFO vibrato.
         const float pitchMod = params.lfoToPitch * lfo * 0.03f; // up to ~3% (~half semitone)
-        const float f1 = midiNoteHz * std::pow (2.0f, (semi1) / 12.0f) * (1.0f + pitchMod);
-        const float f2 = midiNoteHz * std::pow (2.0f, (semi2) / 12.0f) * (1.0f + pitchMod);
+        const float envFactor = std::pow (2.0f, pitchEnvSemis / 12.0f);
+        const float f1 = midiNoteHz * std::pow (2.0f, (semi1) / 12.0f) * envFactor * (1.0f + pitchMod);
+        const float f2 = midiNoteHz * std::pow (2.0f, (semi2) / 12.0f) * envFactor * (1.0f + pitchMod);
 
         phase1 += f1 * inc1; if (phase1 >= 1.0f) phase1 -= 1.0f;
         phase2 += f2 * inc1; if (phase2 >= 1.0f) phase2 -= 1.0f;
 
         float sample = waveSample (params.osc1Wave, phase1) * params.osc1Level
                      + waveSample (params.osc2Wave, phase2) * params.osc2Level;
+
+        // White-noise source (snares / hats) -> through the same filter.
+        if (params.noiseLevel > 0.0001f)
+            sample += (noise.nextFloat() * 2.0f - 1.0f) * params.noiseLevel;
 
         // Filter envelope + LFO modulate cutoff (in log/octave space).
         const float fEnv = filterEnv.getNextSample();
