@@ -12,10 +12,13 @@ namespace chaos::kit
 {
     enum Piece { Kick = 0, Snare = 1, Hat = 2, NumPieces = 3 };
 
-    // General MIDI drum notes.
-    static constexpr int kKickNote  = 36; // C1  (Acoustic Bass Drum / Kick)
-    static constexpr int kSnareNote = 38; // D1  (Acoustic Snare)
-    static constexpr int kHatNote   = 42; // F#1 (Closed Hi-Hat)
+    // Kit trigger notes. Placed in the middle of the keyboard (C4/D4/E4) for
+    // easy drawing in the piano roll and comfortable keyboard playing. In kit
+    // mode a note only SELECTS the piece (pitch is fixed per piece), so the
+    // exact octave is just about ergonomics.
+    static constexpr int kKickNote  = 60; // C4
+    static constexpr int kSnareNote = 62; // D4
+    static constexpr int kHatNote   = 64; // E4
 
     inline const char* pieceName (int piece)
     {
@@ -40,12 +43,12 @@ namespace chaos::kit
     }
 
     /** Map an incoming MIDI note to a kit piece. Notes are routed to the
-        nearest piece so playing around the drum zone still triggers sensibly:
-        <=37 -> Kick, 38-40 -> Snare, >=41 -> Hat. */
+        nearest piece around C4/D4/E4 so playing nearby keys still triggers
+        sensibly: <=61 -> Kick (C4/C#4), 62-63 -> Snare (D4/D#4), >=64 -> Hat. */
     inline int noteToPiece (int midiNote)
     {
-        if (midiNote <= 37) return Kick;
-        if (midiNote <= 40) return Snare;
+        if (midiNote <= 61) return Kick;
+        if (midiNote <= 63) return Snare;
         return Hat;
     }
 }

@@ -53,6 +53,11 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
 
+    p.push_back (std::make_unique<P> (unisonVoices, "Unison", Range (1.0f, 7.0f, 1.0f), 1.0f));
+    p.push_back (std::make_unique<P> (unisonDetune, "Detune", Range (0.0f, 1.0f), 0.2f));
+    p.push_back (std::make_unique<P> (unisonWidth, "Width", Range (0.0f, 1.0f), 0.5f));
+    p.push_back (std::make_unique<P> (fmAmount, "FM", Range (0.0f, 1.0f), 0.0f));
+
     p.push_back (std::make_unique<P> (noiseLevel, "Noise", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (pitchEnvAmt, "Pitch Env", Range (0.0f, 48.0f), 0.0f));
     p.push_back (std::make_unique<P> (pitchEnvDecay, "Pitch Drop", logRange (0.005f, 1.0f), 0.08f));
@@ -133,6 +138,10 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
     p.noiseLevel = get (noiseLevel);
     p.pitchEnvAmt = get (pitchEnvAmt);
     p.pitchEnvDecay = get (pitchEnvDecay);
+    p.unisonVoices = (int) get (unisonVoices);
+    p.unisonDetune = get (unisonDetune);
+    p.unisonWidth = get (unisonWidth);
+    p.fmAmount = get (fmAmount);
     // Drive toggle bypasses the stage without disturbing the rolled amount.
     p.drive = (get (driveOn) >= 0.5f) ? get (driveAmt) : 0.0f;
     return p;

@@ -9,8 +9,13 @@ void ChaosVoice::prepare (const juce::dsp::ProcessSpec& spec)
     ampEnv.setSampleRate (spec.sampleRate);
     filterEnv.setSampleRate (spec.sampleRate);
 
-    filter.prepare (spec);
-    filter.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+    // Each channel gets its own filter so unison stereo spread stays stereo.
+    juce::dsp::ProcessSpec mono = spec;
+    mono.numChannels = 1;
+    filterL.prepare (mono);
+    filterR.prepare (mono);
+    filterL.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+    filterR.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
 }
 
 void ChaosVoice::startNote (int midiNote, float velocity,
@@ -36,7 +41,13 @@ void ChaosVoice::startNote (int midiNote, float velocity,
     }
     level = juce::jmax (0.1f, velocity);
 
-    phase1 = phase2 = 0.0f;
+    // Randomize unison copy phases so stacked voices don't all start aligned
+    // (aligned phases cancel/comb; spread phases give the thick unison sound).
+    for (int u = 0; u < kMaxUnison; ++u)
+    {
+        phase1[u] = noise.nextFloat();
+        phase2[u] = noise.nextFloat();
+    }
     lfoPhase = 0.0f;
 
     // Trigger the pitch envelope: start at +pitchEnvAmt semitones and decay
@@ -76,7 +87,8 @@ void ChaosVoice::hardReset()
 {
     ampEnv.reset();
     filterEnv.reset();
-    filter.reset();
+    filterL.reset();
+    filterR.reset();
     active = false;
     clearCurrentNote();
 }
@@ -118,70 +130,108 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
     ampEnv.setParameters (ampEnvParams);
     filterEnv.setParameters (filterEnvParams);
 
-    filter.setResonance (juce::jlimit (0.05f, 1.0f, params.res) * 1.4f + 0.1f);
-    switch (params.filterType)
-    {
-        case 1: filter.setType (juce::dsp::StateVariableTPTFilterType::bandpass); break;
-        case 2: filter.setType (juce::dsp::StateVariableTPTFilterType::highpass); break;
-        default: filter.setType (juce::dsp::StateVariableTPTFilterType::lowpass); break;
-    }
+    const auto fType = params.filterType == 1 ? juce::dsp::StateVariableTPTFilterType::bandpass
+                     : params.filterType == 2 ? juce::dsp::StateVariableTPTFilterType::highpass
+                                              : juce::dsp::StateVariableTPTFilterType::lowpass;
+    filterL.setType (fType); filterR.setType (fType);
+    const float resonance = juce::jlimit (0.05f, 1.0f, params.res) * 1.4f + 0.1f;
+    filterL.setResonance (resonance); filterR.setResonance (resonance);
 
-    const float inc1 = 1.0f / (float) sampleRate;
+    const float inc = 1.0f / (float) sampleRate;
     const float lfoInc = params.lfoRate / (float) sampleRate;
 
     const float semi1 = params.osc1Semi;
     const float semi2 = params.osc2Semi + params.osc2Detune / 100.0f;
 
+    // Unison setup: N detuned copies per osc, panned across the stereo field.
+    const int   uVoices = juce::jlimit (1, kMaxUnison, params.unisonVoices);
+    const float maxDetuneSemis = params.unisonDetune * 0.5f; // up to +-0.5 semitone spread
+    const float fmDepth = params.fmAmount * 0.5f;            // osc1 -> osc2 phase mod
+    // Normalize level so stacking copies doesn't get louder.
+    const float uNorm = 1.0f / std::sqrt ((float) uVoices);
+
+    const bool stereo = output.getNumChannels() > 1;
+    auto* outL = output.getWritePointer (0, startSample);
+    auto* outR = stereo ? output.getWritePointer (1, startSample) : nullptr;
+
     for (int s = 0; s < numSamples; ++s)
     {
-        // LFO (bipolar sine).
         const float lfo = std::sin (lfoPhase * juce::MathConstants<float>::twoPi);
-        lfoPhase += lfoInc;
-        if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
+        lfoPhase += lfoInc; if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
 
-        // Pitch envelope (decaying extra semitones) -> the percussion "drop".
         const float pitchEnvSemis = pitchEnvValue;
         pitchEnvValue *= pitchEnvCoeff;
 
-        // Pitch: base note + per-osc semitone offset + pitch env + LFO vibrato.
-        const float pitchMod = params.lfoToPitch * lfo * 0.03f; // up to ~3% (~half semitone)
+        const float pitchMod = params.lfoToPitch * lfo * 0.03f;
         const float envFactor = std::pow (2.0f, pitchEnvSemis / 12.0f);
-        const float f1 = midiNoteHz * std::pow (2.0f, (semi1) / 12.0f) * envFactor * (1.0f + pitchMod);
-        const float f2 = midiNoteHz * std::pow (2.0f, (semi2) / 12.0f) * envFactor * (1.0f + pitchMod);
+        const float base1 = midiNoteHz * std::pow (2.0f, semi1 / 12.0f) * envFactor * (1.0f + pitchMod);
+        const float base2 = midiNoteHz * std::pow (2.0f, semi2 / 12.0f) * envFactor * (1.0f + pitchMod);
 
-        phase1 += f1 * inc1; if (phase1 >= 1.0f) phase1 -= 1.0f;
-        phase2 += f2 * inc1; if (phase2 >= 1.0f) phase2 -= 1.0f;
+        float leftOsc = 0.0f, rightOsc = 0.0f;
 
-        float sample = waveSample (params.osc1Wave, phase1) * params.osc1Level
-                     + waveSample (params.osc2Wave, phase2) * params.osc2Level;
-
-        // White-noise source (snares / hats) -> through the same filter.
-        if (params.noiseLevel > 0.0001f)
-            sample += (noise.nextFloat() * 2.0f - 1.0f) * params.noiseLevel;
-
-        // Filter envelope + LFO modulate cutoff (in log/octave space).
-        const float fEnv = filterEnv.getNextSample();
-        float cutoff = params.cutoff;
-        const float octaves = params.filterEnvAmt * 4.0f * fEnv
-                            + params.lfoToCutoff * lfo * 3.0f;
-        cutoff *= std::pow (2.0f, octaves);
-        cutoff = juce::jlimit (20.0f, (float) (sampleRate * 0.45), cutoff);
-        filter.setCutoffFrequency (cutoff);
-
-        sample = filter.processSample (0, sample);
-
-        // Waveshaper drive (tanh), dry/wet by drive amount.
-        if (params.drive > 0.0001f)
+        for (int u = 0; u < uVoices; ++u)
         {
-            const float driven = std::tanh (sample * (1.0f + params.drive * 20.0f));
-            sample = juce::jmap (params.drive, sample, driven);
+            // Detune each copy: spread -1..+1 across the unison stack.
+            const float spread = (uVoices == 1) ? 0.0f
+                               : (float) u / (float) (uVoices - 1) * 2.0f - 1.0f;
+            const float detune = std::pow (2.0f, spread * maxDetuneSemis / 12.0f);
+
+            // Osc 1 (the modulator for FM).
+            float& p1 = phase1[u];
+            p1 += base1 * detune * inc; if (p1 >= 1.0f) p1 -= 1.0f;
+            const float o1 = waveSample (params.osc1Wave, p1);
+
+            // Osc 2, phase-modulated by osc 1 (FM) when fmDepth > 0.
+            float& p2 = phase2[u];
+            p2 += base2 * detune * inc; if (p2 >= 1.0f) p2 -= 1.0f;
+            float modPhase = p2 + o1 * fmDepth;
+            modPhase -= std::floor (modPhase);               // wrap to [0,1)
+            const float o2 = waveSample (params.osc2Wave, modPhase);
+
+            const float mixed = o1 * params.osc1Level + o2 * params.osc2Level;
+
+            // Stereo placement for this copy (width 0 = centred, 1 = fully spread).
+            const float pan = spread * params.unisonWidth;   // -1..+1
+            const float lGain = std::sqrt (0.5f * (1.0f - pan));
+            const float rGain = std::sqrt (0.5f * (1.0f + pan));
+            leftOsc  += mixed * lGain;
+            rightOsc += mixed * rGain;
         }
 
-        const float amp = ampEnv.getNextSample();
-        sample *= amp * level * 0.4f;
+        leftOsc *= uNorm;
+        rightOsc *= uNorm;
 
-        for (int ch = 0; ch < output.getNumChannels(); ++ch)
-            output.addSample (ch, startSample + s, sample);
+        // Noise (mono, centred).
+        if (params.noiseLevel > 0.0001f)
+        {
+            const float n = (noise.nextFloat() * 2.0f - 1.0f) * params.noiseLevel;
+            leftOsc += n; rightOsc += n;
+        }
+
+        // Cutoff modulation (shared by both channel filters).
+        const float fEnv = filterEnv.getNextSample();
+        float cutoff = params.cutoff * std::pow (2.0f,
+                           params.filterEnvAmt * 4.0f * fEnv + params.lfoToCutoff * lfo * 3.0f);
+        cutoff = juce::jlimit (20.0f, (float) (sampleRate * 0.45), cutoff);
+        filterL.setCutoffFrequency (cutoff);
+        filterR.setCutoffFrequency (cutoff);
+
+        float l = filterL.processSample (0, leftOsc);
+        float r = stereo ? filterR.processSample (0, rightOsc) : l;
+
+        // Waveshaper drive.
+        if (params.drive > 0.0001f)
+        {
+            const float k = 1.0f + params.drive * 20.0f;
+            l = juce::jmap (params.drive, l, std::tanh (l * k));
+            r = juce::jmap (params.drive, r, std::tanh (r * k));
+        }
+
+        const float amp = ampEnv.getNextSample() * level * 0.4f;
+        l *= amp; r *= amp;
+
+        outL[s] += l;
+        if (outR) outR[s] += r;
 
         if (! ampEnv.isActive())
         {

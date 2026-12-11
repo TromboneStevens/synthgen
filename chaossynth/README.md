@@ -12,9 +12,12 @@ could only write Vital preset files that had to be reloaded by hand.
 ## What it is
 
 - **Formats:** VST3 + a standalone app (same code).
-- **Engine:** 2 oscillators (sine/saw/square/triangle) → state-variable filter
-  (LP/BP/HP) with its own envelope → amp envelope → waveshaper drive → reverb.
-  One LFO routable to cutoff and pitch. 8-voice polyphony.
+- **Engine:** 2 oscillators (sine/saw/square/triangle) with **unison**
+  (up to 7 detuned, stereo-spread copies each — supersaw) and **FM**
+  (osc 1 → osc 2 phase mod for metallic/bell/gritty tones) → state-variable
+  filter (LP/BP/HP) with its own envelope → amp envelope → waveshaper drive →
+  reverb. One LFO routable to cutoff and pitch. A white-noise source and a
+  pitch envelope for percussion. 8-voice polyphony.
 - **The chaos knob:** scales the sampling window of every randomized parameter.
   At 0 it stays near safe, musical sweet spots; at 1 it uses each parameter's
   full range — wild intervals, screaming resonance, deep modulation, heavy FX.
@@ -55,8 +58,8 @@ noises.
 
 Play it two ways:
 - **MPC pads** on the right (**KICK / SNARE / HAT**) — click to audition each piece.
-- **MIDI**, using the General MIDI drum notes so standard drum clips just work:
-  **C1 = Kick, D1 = Snare, F#1 = Hat** (notes are routed to the nearest piece).
+- **MIDI / piano roll**, using mid-keyboard notes for easy drawing and playing:
+  **C4 = Kick, D4 = Snare, E4 = Hat** (nearby keys route to the nearest piece).
 
 Turn KIT MODE off to go back to the single-patch synth and its categories.
 

@@ -42,7 +42,14 @@ public:
         float noiseLevel = 0.0f;          // white-noise osc level (snares/hats)
         float pitchEnvAmt = 0.0f;         // semitones added at note start
         float pitchEnvDecay = 0.08f;      // seconds for the pitch drop
+
+        int   unisonVoices = 1;           // 1..7 detuned copies per oscillator
+        float unisonDetune = 0.2f;        // 0..1 detune spread
+        float unisonWidth = 0.5f;         // 0..1 stereo spread
+        float fmAmount = 0.0f;            // 0..1 osc1 -> osc2 phase modulation
     };
+
+    static constexpr int kMaxUnison = 7;
 
     ChaosVoice();
 
@@ -95,8 +102,9 @@ private:
     bool kitMode = false;
     const Params* kit = nullptr;   // points to processor-owned [NumPieces] array
 
-    // Two oscillator phases (0..1).
-    float phase1 = 0.0f, phase2 = 0.0f;
+    // Oscillator phases (0..1), one per unison copy for each of the 2 oscs.
+    float phase1 [kMaxUnison] = { 0.0f };
+    float phase2 [kMaxUnison] = { 0.0f };
     float lfoPhase = 0.0f;
 
     float midiNoteHz = 440.0f;
@@ -110,7 +118,7 @@ private:
     juce::ADSR ampEnv, filterEnv;
     juce::ADSR::Parameters ampEnvParams, filterEnvParams;
 
-    juce::dsp::StateVariableTPTFilter<float> filter;
+    juce::dsp::StateVariableTPTFilter<float> filterL, filterR; // stereo (unison width)
     juce::Random noise;              // white-noise source
 
     bool active = false;

@@ -49,6 +49,14 @@ namespace chaos::params
     static constexpr auto lfoToCutoff   = "lfo_to_cutoff";  // 0..1
     static constexpr auto lfoToPitch    = "lfo_to_pitch";   // 0..1
 
+    // Unison: stack detuned copies of the oscillators for a huge, wide sound.
+    static constexpr auto unisonVoices  = "unison_voices";  // 1..7 copies per osc
+    static constexpr auto unisonDetune  = "unison_detune";  // 0..1 spread of detuning
+    static constexpr auto unisonWidth   = "unison_width";   // 0..1 stereo spread
+
+    // FM: osc 1 modulates osc 2's phase -> metallic / bell / gritty tones.
+    static constexpr auto fmAmount      = "fm_amount";      // 0..1
+
     // Noise + pitch envelope (the two ingredients that make real percussion) -
     static constexpr auto noiseLevel    = "noise_level";    // 0..1 white-noise osc
     static constexpr auto pitchEnvAmt   = "pitch_env_amt";  // semitones added at note start, decays to 0

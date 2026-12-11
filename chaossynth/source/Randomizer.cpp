@@ -226,6 +226,13 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
     setParam (apvts, lfoToCutoff, ranged (0.0f, 1.0f, 0.0f, 0.3f, chaos));
     setParam (apvts, lfoToPitch, ranged (0.0f, 1.0f, 0.0f, 0.15f, chaos));
 
+    // Unison + FM add width and timbral grit.
+    setParam (apvts, unisonVoices, (float) pickWeighted ({1, 3, 5, 7}, {2, 3, 2, 2}));
+    setParam (apvts, unisonDetune, ranged (0.0f, 1.0f, 0.1f, 0.4f, chaos));
+    setParam (apvts, unisonWidth, ranged (0.0f, 1.0f, 0.3f, 0.7f, chaos));
+    setParam (apvts, fmAmount, chaosChance (0.4f, chaos)
+                                   ? ranged (0.0f, 1.0f, 0.1f, 0.5f, chaos) : 0.0f);
+
     // Noise and pitch-env occasionally, scaled by chaos, for extra variety.
     setParam (apvts, noiseLevel, chaosChance (0.3f, chaos)
                                      ? ranged (0.0f, 1.0f, 0.1f, 0.4f, chaos) : 0.0f);
@@ -275,6 +282,14 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvDecay, rangedLog (0.05f, 1.0f, 0.1f, 0.4f, chaos));
     setParam (apvts, fenvSustain, ranged (0.0f, 0.6f, 0.0f, 0.3f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.6f, 0.05f, 0.25f, chaos));
+
+    // Bass: keep the low end mono-ish (little/no unison width), optional FM
+    // for growl.
+    setParam (apvts, unisonVoices, (float) pickWeighted ({1, 1, 3}, {3, 2, 1}));
+    setParam (apvts, unisonDetune, ranged (0.0f, 0.5f, 0.05f, 0.2f, chaos));
+    setParam (apvts, unisonWidth, ranged (0.0f, 0.5f, 0.0f, 0.2f, chaos));
+    setParam (apvts, fmAmount, chaosChance (0.35f, chaos)
+                                   ? ranged (0.0f, 0.8f, 0.1f, 0.4f, chaos) : 0.0f);
 
     // Bass stays tonal: no noise, no pitch drop (reset in case a Drum roll
     // left these high).
@@ -329,6 +344,13 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, fenvSustain, ranged (0.0f, 1.0f, 0.3f, 0.7f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.05f, 3.0f, 0.15f, 0.8f, chaos));
 
+    // Leads: fat, wide supersaw stacks are the signature sound here.
+    setParam (apvts, unisonVoices, (float) pickWeighted ({3, 5, 7}, {2, 3, 3}));
+    setParam (apvts, unisonDetune, ranged (0.1f, 1.0f, 0.25f, 0.6f, chaos));
+    setParam (apvts, unisonWidth, ranged (0.3f, 1.0f, 0.5f, 0.9f, chaos));
+    setParam (apvts, fmAmount, chaosChance (0.35f, chaos)
+                                   ? ranged (0.0f, 1.0f, 0.1f, 0.5f, chaos) : 0.0f);
+
     // Leads stay tonal: no noise/pitch drop.
     setParam (apvts, noiseLevel, 0.0f);
     setParam (apvts, pitchEnvAmt, 0.0f);
@@ -377,6 +399,13 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
     setParam (apvts, fenvDecay, rangedLog (0.03f, 0.6f, 0.06f, 0.25f, chaos));
     setParam (apvts, fenvSustain, ranged (0.0f, 0.3f, 0.0f, 0.1f, chaos));
     setParam (apvts, fenvRelease, rangedLog (0.02f, 0.5f, 0.05f, 0.2f, chaos));
+
+    // Plucks: some unison for width, FM gives nice metallic/bell plucks.
+    setParam (apvts, unisonVoices, (float) pickWeighted ({1, 3, 5}, {2, 3, 2}));
+    setParam (apvts, unisonDetune, ranged (0.0f, 0.7f, 0.1f, 0.35f, chaos));
+    setParam (apvts, unisonWidth, ranged (0.0f, 1.0f, 0.3f, 0.7f, chaos));
+    setParam (apvts, fmAmount, chaosChance (0.45f, chaos)
+                                   ? ranged (0.0f, 1.0f, 0.15f, 0.55f, chaos) : 0.0f);
 
     // Plucks stay tonal.
     setParam (apvts, noiseLevel, chaosChance (0.1f, chaos)
@@ -457,6 +486,14 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
         setParam (apvts, ampSustain, 0.0f);
         setParam (apvts, ampRelease, rangedLog (0.01f, 0.3f, 0.03f, 0.15f, chaos));
     }
+
+    // Drums want focused mono hits: no unison. A little FM can add metallic
+    // character (useful for snares/metallic perc).
+    setParam (apvts, unisonVoices, 1.0f);
+    setParam (apvts, unisonDetune, 0.0f);
+    setParam (apvts, unisonWidth, 0.0f);
+    setParam (apvts, fmAmount, chaosChance (0.3f, chaos)
+                                   ? ranged (0.0f, 0.8f, 0.1f, 0.4f, chaos) : 0.0f);
 
     // Shared drum envelope/mod tails.
     setParam (apvts, fenvAttack, rangedLog (0.0005f, 0.008f, 0.0005f, 0.002f, chaos));

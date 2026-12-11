@@ -29,6 +29,10 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (lfoRate,      "LFO Rate");
     addKnob (lfoToCutoff,  "LFO>Cut");
     addKnob (lfoToPitch,   "LFO>Pit");
+    addKnob (unisonVoices, "Unison");
+    addKnob (unisonDetune, "Detune");
+    addKnob (unisonWidth,  "Width");
+    addKnob (fmAmount,     "FM");
     addKnob (noiseLevel,   "Noise");
     addKnob (pitchEnvAmt,  "Pitch Env");
     addKnob (pitchEnvDecay,"Pitch Drop");
