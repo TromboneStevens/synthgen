@@ -73,6 +73,8 @@ void Randomizer::randomizeFx (juce::AudioProcessorValueTreeState& apvts, float c
                               float chorusP, float phaserP, float delayP, float reverbP)
 {
     using namespace chaos::params;
+    // Genre biases reverb presence/amount.
+    reverbP *= genre.reverbBias;
     setParam (apvts, chorusOn, chaosChance (chorusP, chaos) ? 1.0f : 0.0f);
     setParam (apvts, chorusMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
     setParam (apvts, phaserOn, chaosChance (phaserP, chaos) ? 1.0f : 0.0f);
@@ -81,8 +83,9 @@ void Randomizer::randomizeFx (juce::AudioProcessorValueTreeState& apvts, float c
     setParam (apvts, delayMix, ranged (0.0f, 0.6f, 0.15f, 0.35f, chaos));
     setParam (apvts, delayTime, rangedLog (0.05f, 1.0f, 0.15f, 0.5f, chaos));
     setParam (apvts, delayFeedback, ranged (0.0f, 0.8f, 0.2f, 0.45f, chaos));
-    setParam (apvts, reverbOn, chaosChance (reverbP, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
+    setParam (apvts, reverbOn, chaosChance (juce::jlimit (0.0f, 1.0f, reverbP), chaos) ? 1.0f : 0.0f);
+    setParam (apvts, reverbMix, juce::jlimit (0.0f, 1.0f,
+                     ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos) * genre.reverbBias));
 }
 
 void Randomizer::randomizeMod (juce::AudioProcessorValueTreeState& apvts, float chaos,
@@ -90,9 +93,12 @@ void Randomizer::randomizeMod (juce::AudioProcessorValueTreeState& apvts, float 
 {
     using namespace chaos::params;
 
+    movement = juce::jlimit (0.0f, 1.0f, movement * genre.movementBias);
+    const float syncBoost = genre.preferSyncedLfo ? 0.4f : 0.0f;
+
     // LFO 1: often tempo-synced to a musical division when there's movement,
     // so rhythmic wobbles lock to the beat. Free-run otherwise.
-    const bool lfo1Sync = chaosChance (0.5f * movement, chaos * 0.5f + 0.3f);
+    const bool lfo1Sync = chaosChance (0.5f * movement + syncBoost, chaos * 0.5f + 0.3f);
     setParam (apvts, lfoSync, lfo1Sync ? 1.0f : 0.0f);
     setParam (apvts, lfoDivision, (float) pickWeighted ({1, 2, 3, 4}, {2, 3, 3, 2})); // 1/2..1/16
 
@@ -126,6 +132,33 @@ void Randomizer::randomizeMod (juce::AudioProcessorValueTreeState& apvts, float 
             setParam (apvts, dep, 0.0f);
         }
     }
+}
+
+void Randomizer::applyGenreGlobals (juce::AudioProcessorValueTreeState& apvts, float chaos)
+{
+    using namespace chaos::params;
+    if (genreId == chaos::genre::None)
+        return;
+
+    auto read = [&] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+
+    // Darker/brighter filter per genre (Lo-Fi much darker; Hardstyle a bit).
+    if (genre.cutoffScale != 1.0f)
+        setParam (apvts, filterCutoff, read (filterCutoff) * genre.cutoffScale);
+
+    // Extra drive and a higher chance it's engaged.
+    if (genre.driveBias > 0.0f || genre.driveProb > 0.0f)
+    {
+        const bool driveOnNow = read (driveOn) >= 0.5f;
+        if (! driveOnNow && chaosChance (genre.driveProb, chaos))
+            setParam (apvts, driveOn, 1.0f);
+        if (read (driveOn) >= 0.5f)
+            setParam (apvts, driveAmt, read (driveAmt) + genre.driveBias);
+    }
+
+    // Extra unison detune (Lo-Fi wobble / warmth).
+    if (genre.detuneBias > 0.0f)
+        setParam (apvts, unisonDetune, read (unisonDetune) + genre.detuneBias);
 }
 
 // ---------------------------------------------------------------------------
@@ -193,16 +226,24 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         k.noiseLevel = ranged (0.05f, 0.4f, 0.1f, 0.25f, chaos);
         // The "oomph": a big, fast pitch drop. Starts ~2-4 octaves up and
         // slams down in 25-70 ms. This downward sweep IS the thump.
-        k.pitchEnvAmt = ranged (24.0f, 48.0f, 30.0f, 42.0f, chaos);
-        k.pitchEnvDecay = rangedLog (0.015f, 0.09f, 0.025f, 0.06f, chaos);
+        k.pitchEnvAmt = juce::jlimit (0.0f, 48.0f,
+                            ranged (24.0f, 48.0f, 30.0f, 42.0f, chaos) * genre.kickPitchDropScale);
+        // Hardstyle reverse-bass: a longer pitch drop that becomes a distorted
+        // tonal tail instead of an instant thump.
+        k.pitchEnvDecay = genre.kickReverseTail
+                            ? rangedLog (0.08f, 0.35f, 0.12f, 0.25f, chaos)
+                            : rangedLog (0.015f, 0.09f, 0.025f, 0.06f, chaos);
         // Keep it low-end focused: cutoff stays low so it's weight, not buzz.
         k.filterType = 0;
         k.cutoff = rangedLog (120.0f, 900.0f, 200.0f, 500.0f, chaos);
         k.res = ranged (0.0f, 0.3f, 0.05f, 0.15f, chaos);
         k.filterEnvAmt = ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos);
         // Tight by default: short decay so it thumps and gets out of the way.
+        // Genre scales this: Hardstyle long (booming distorted tail), House
+        // short/punchy, Lo-Fi a touch longer/softer.
         k.ampA = 0.0008f;
-        k.ampD = ranged (0.08f, 0.5f, 0.12f, 0.28f, chaos);
+        k.ampD = juce::jlimit (0.05f, 1.5f,
+                     ranged (0.08f, 0.5f, 0.12f, 0.28f, chaos) * genre.kickDecayScale);
         k.ampS = 0.0f;
         k.ampR = ranged (0.03f, 0.15f, 0.05f, 0.1f, chaos);
         k.fA = 0.001f; k.fD = 0.06f; k.fS = 0.0f; k.fR = 0.06f;
@@ -211,9 +252,11 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         const float savedD = k.ampD, savedR = k.ampR;
         applyVibe (k);
         k.ampD = savedD; k.ampR = savedR;
-        // A touch of drive adds the harmonics that make a kick feel "big" on
-        // small speakers, even if the shared vibe didn't roll drive.
-        k.drive = juce::jmax (k.drive, ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos));
+        // A touch of drive for weight, plus the genre's kick drive (Hardstyle
+        // kicks are heavily distorted).
+        k.drive = juce::jlimit (0.0f, 1.0f,
+                      juce::jmax (k.drive, ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos))
+                      + genre.kickDriveBias);
         pieces[Kick] = k;
     }
 
@@ -323,6 +366,7 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
     setParam (apvts, driveAmt, ranged (0.0f, 1.0f, 0.15f, 0.5f, chaos));
     randomizeFx (apvts, chaos, 0.35f, 0.3f, 0.3f, 0.4f);
     randomizeMod (apvts, chaos, 0.8f);
+    applyGenreGlobals (apvts, chaos);
 }
 
 // ---------------------------------------------------------------------------
@@ -392,6 +436,7 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
     // Bass usually stays dry and mono-ish.
     randomizeFx (apvts, chaos, 0.1f, 0.1f, 0.15f, 0.1f);
     randomizeMod (apvts, chaos, 0.3f); // subtle movement
+    applyGenreGlobals (apvts, chaos);
 }
 
 // ---------------------------------------------------------------------------
@@ -455,6 +500,7 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
     // Leads love space and movement.
     randomizeFx (apvts, chaos, 0.5f, 0.35f, 0.5f, 0.6f);
     randomizeMod (apvts, chaos, 0.9f); // lots of movement
+    applyGenreGlobals (apvts, chaos);
 }
 
 // ---------------------------------------------------------------------------
@@ -516,6 +562,7 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
     // Plucks shine with delay + reverb space.
     randomizeFx (apvts, chaos, 0.35f, 0.25f, 0.55f, 0.55f);
     randomizeMod (apvts, chaos, 0.5f);
+    applyGenreGlobals (apvts, chaos);
 }
 
 // ---------------------------------------------------------------------------
@@ -606,4 +653,5 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
     randomizeFx (apvts, chaos, 0.05f, 0.05f, 0.2f, 0.25f);
     // Drums keep mod minimal (the hit is already shaped by the pitch env).
     randomizeMod (apvts, chaos, 0.1f);
+    applyGenreGlobals (apvts, chaos);
 }

@@ -40,7 +40,8 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 ## Using it
 
 1. Load ChaosSynth on an instrument channel and play some notes.
-2. Click a **category dice** — **Bass / Lead / Pluck / Drum / Random** — to
+2. Pick a **Genre** (top bar) to bias the whole synth's style — see below.
+3. Click a **category dice** — **Bass / Lead / Pluck / Drum / Random** — to
    select that sound type and instantly roll a patch of it. The selected
    category stays highlighted.
 3. Hit **RANDOMIZE** to re-roll a new patch *in the current category*.
@@ -69,6 +70,19 @@ Five effects, each with an independent on/off toggle plus amount, chained
 **drive → chorus → phaser → delay → reverb**. The randomizer engages them with
 per-category odds (leads get lush chorus/delay/reverb; drums stay mostly dry).
 Delay also has Time and Feedback knobs.
+
+### Genre
+
+A global **Genre** selector biases *every* roll (kick, bass, lead, kit) toward
+a style. The category buttons choose *what* you make; the genre chooses the
+*style* it's made in.
+
+| Genre | Character |
+|---|---|
+| **None** | Neutral — the raw randomizer |
+| **House** | Punchy short kicks, warm, tempo-synced movement, moderate space |
+| **Hardstyle** | Hard, dark, heavily distorted kicks with a long pitch-down tail, dry |
+| **Lo-Fi** | Soft, dark/filtered, detuned and wobbly, dusty and characterful |
 
 ### Kit mode (drum kit)
 

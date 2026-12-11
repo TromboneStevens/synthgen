@@ -92,6 +92,17 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addCategoryButton (Randomizer::Category::Random, "Random");
     refreshCategoryHighlight();
 
+    // Genre selector (biases every roll). Not an APVTS param -- lives in the
+    // randomizer -- so wire it directly.
+    genreLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    genreLabel.setJustificationType (juce::Justification::centredRight);
+    addAndMakeVisible (genreLabel);
+    for (int g = 0; g < chaos::genre::NumGenres; ++g)
+        genreBox.addItem (chaos::genre::name (g), g + 1); // itemId 1-based
+    genreBox.setSelectedId (processor.getGenre() + 1, juce::dontSendNotification);
+    genreBox.onChange = [this] { processor.setGenre (genreBox.getSelectedId() - 1); };
+    addAndMakeVisible (genreBox);
+
     // Kit mode toggle.
     kitButton.setClickingTogglesState (true);
     kitButton.onClick = [this]
@@ -278,9 +289,11 @@ void ChaosSynthEditor::resized()
     // Top strip: title (left) + randomize + chaos (right).
     auto top = area.removeFromTop (48);
     top.removeFromLeft (170); // leave room for the painted title
-    randomizeButton.setBounds (top.removeFromLeft (140).reduced (6));
-    kitButton.setBounds (top.removeFromLeft (110).reduced (6));
-    chaosLabel.setBounds (top.removeFromLeft (55));
+    randomizeButton.setBounds (top.removeFromLeft (130).reduced (6));
+    kitButton.setBounds (top.removeFromLeft (100).reduced (6));
+    genreLabel.setBounds (top.removeFromLeft (52));
+    genreBox.setBounds (top.removeFromLeft (110).reduced (4));
+    chaosLabel.setBounds (top.removeFromLeft (52));
     chaosSlider.setBounds (top.reduced (6));
 
     // Category dice row.

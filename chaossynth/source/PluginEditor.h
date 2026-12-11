@@ -62,6 +62,8 @@ private:
 
     // Kit mode toggle + MPC-style pads.
     juce::TextButton kitButton { "KIT MODE" };
+    juce::ComboBox   genreBox;
+    juce::Label      genreLabel { {}, "GENRE" };
     void addPad (int piece, const juce::String& text);
     void refreshKitUI();
     struct Pad

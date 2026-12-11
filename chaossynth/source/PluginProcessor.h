@@ -56,6 +56,10 @@ public:
     void setKitMode (bool on);
     bool isKitMode() const { return kitMode; }
 
+    // Global genre bias applied to every roll.
+    void setGenre (int g);
+    int  getGenre() const;
+
     // Trigger a drum piece from the GUI pads (injects a MIDI note).
     void triggerPiece (int piece);
 

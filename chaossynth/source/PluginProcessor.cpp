@@ -387,6 +387,16 @@ void ChaosSynthProcessor::randomizeAs (Randomizer::Category category)
     randomizeNow();
 }
 
+void ChaosSynthProcessor::setGenre (int g)
+{
+    randomizer.setGenre (g);
+}
+
+int ChaosSynthProcessor::getGenre() const
+{
+    return randomizer.getGenre();
+}
+
 void ChaosSynthProcessor::setKitMode (bool on)
 {
     kitMode = on;
@@ -436,14 +446,25 @@ juce::AudioProcessorEditor* ChaosSynthProcessor::createEditor()
 void ChaosSynthProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     if (auto xml = apvts.copyState().createXml())
+    {
+        // Genre and kit mode aren't APVTS params; persist them alongside.
+        xml->setAttribute ("chaosGenre", getGenre());
+        xml->setAttribute ("chaosKitMode", kitMode ? 1 : 0);
         copyXmlToBinary (*xml, dest);
+    }
 }
 
 void ChaosSynthProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
+        {
+            setGenre (xml->getIntAttribute ("chaosGenre", chaos::genre::None));
+            // Restore kit mode WITHOUT rolling a new kit (that would overwrite
+            // the state we're loading). Just set the flag.
+            kitMode = xml->getIntAttribute ("chaosKitMode", 0) != 0;
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        }
 }
 
 // JUCE entry point.

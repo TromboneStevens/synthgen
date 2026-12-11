@@ -4,6 +4,7 @@
 #include <random>
 #include "SynthVoice.h"
 #include "Kit.h"
+#include "Genre.h"
 
 /**
     The chaos engine.
@@ -29,6 +30,10 @@ public:
                     Category category, float chaos);
 
     void setSeed (unsigned int seed) { rng.seed (seed); }
+
+    /** Set the active genre; biases every subsequent roll toward that style. */
+    void setGenre (int g) { genre = chaos::genre::profile (g); genreId = g; }
+    int  getGenre() const { return genreId; }
 
     static const char* categoryName (Category c);
 
@@ -69,4 +74,11 @@ private:
 
     std::mt19937 rng;
     std::uniform_real_distribution<float> uni { 0.0f, 1.0f };
+
+    // Post-pass: nudge already-rolled global tone (drive, cutoff, detune)
+    // toward the active genre.
+    void applyGenreGlobals (juce::AudioProcessorValueTreeState& apvts, float chaos);
+
+    int genreId = chaos::genre::None;
+    chaos::genre::Profile genre = chaos::genre::profile (chaos::genre::None);
 };
