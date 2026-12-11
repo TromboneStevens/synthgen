@@ -50,7 +50,16 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     chaosLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (chaosLabel);
 
-    setSize (720, 460);
+    // FX bypass toggles.
+    fxLabel.setJustificationType (juce::Justification::centredLeft);
+    fxLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    fxLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+    addAndMakeVisible (fxLabel);
+
+    addFxToggle (driveOn,  "Drive");
+    addFxToggle (reverbOn, "Reverb");
+
+    setSize (720, 500);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
@@ -72,6 +81,17 @@ void ChaosSynthEditor::addKnob (const juce::String& paramID, const juce::String&
         processor.apvts, paramID, k->slider);
 
     knobs.add (k);
+}
+
+void ChaosSynthEditor::addFxToggle (const juce::String& paramID, const juce::String& text)
+{
+    auto* t = new FxToggle();
+    t->button.setButtonText (text);
+    t->button.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    addAndMakeVisible (t->button);
+    t->attach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        processor.apvts, paramID, t->button);
+    fxToggles.add (t);
 }
 
 void ChaosSynthEditor::paint (juce::Graphics& g)
@@ -96,6 +116,13 @@ void ChaosSynthEditor::resized()
     randomizeButton.setBounds (top.removeFromLeft (150).reduced (6));
     chaosLabel.setBounds (top.removeFromLeft (60));
     chaosSlider.setBounds (top.reduced (6));
+
+    // FX bypass strip.
+    auto fxStrip = area.removeFromTop (34);
+    fxStrip.removeFromLeft (16);
+    fxLabel.setBounds (fxStrip.removeFromLeft (40));
+    for (auto* t : fxToggles)
+        t->button.setBounds (fxStrip.removeFromLeft (110).reduced (2));
 
     // Knob grid.
     const int cols = 6;

@@ -91,10 +91,15 @@ void Randomizer::randomize (juce::AudioProcessorValueTreeState& apvts, float cha
     setParam (apvts, lfoToPitch, ranged (0.0f, 1.0f, 0.0f, 0.15f, chaos));
 
     // --- Effects ----------------------------------------------------------
-    setParam (apvts, driveAmt, chaosChance (0.3f, chaos)
-                                   ? ranged (0.0f, 1.0f, 0.1f, 0.5f, chaos) : 0.0f);
-    setParam (apvts, reverbMix, chaosChance (0.4f, chaos)
-                                   ? ranged (0.0f, 1.0f, 0.1f, 0.5f, chaos) : 0.0f);
+    // Toggle and amount are set independently: the dice decides whether each
+    // effect is engaged (chance rises with chaos), and always writes a usable
+    // amount. So flicking an effect on after a roll gives something audible,
+    // and flicking it off then on restores exactly the rolled amount.
+    setParam (apvts, driveOn, chaosChance (0.3f, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, driveAmt, ranged (0.0f, 1.0f, 0.15f, 0.5f, chaos));
+
+    setParam (apvts, reverbOn, chaosChance (0.4f, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, reverbMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
 
     // Master gain is left alone so a wild patch cannot blow out levels.
 }

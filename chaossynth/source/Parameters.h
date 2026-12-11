@@ -50,7 +50,12 @@ namespace chaos::params
     static constexpr auto lfoToPitch    = "lfo_to_pitch";   // 0..1
 
     // Effects --------------------------------------------------------------
+    // Each effect has an on/off toggle plus its amount. The toggle bypasses
+    // without disturbing the amount, so you can audition the dry synth and
+    // flip the effect back on to exactly the value the dice rolled.
+    static constexpr auto driveOn       = "drive_on";       // bool
     static constexpr auto driveAmt      = "drive_amt";      // 0..1 waveshaper drive
+    static constexpr auto reverbOn      = "reverb_on";      // bool
     static constexpr auto reverbMix     = "reverb_mix";     // 0..1
 
     // Master ---------------------------------------------------------------

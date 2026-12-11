@@ -53,7 +53,9 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
 
+    p.push_back (std::make_unique<juce::AudioParameterBool> (driveOn, "Drive On", false));
     p.push_back (std::make_unique<P> (driveAmt, "Drive", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (reverbOn, "Reverb On", false));
     p.push_back (std::make_unique<P> (reverbMix, "Reverb", Range (0.0f, 1.0f), 0.0f));
 
     p.push_back (std::make_unique<P> (masterGain, "Master", Range (0.0f, 1.0f), 0.8f));
@@ -123,7 +125,8 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
     p.lfoRate = get (lfoRate);
     p.lfoToCutoff = get (lfoToCutoff);
     p.lfoToPitch = get (lfoToPitch);
-    p.drive = get (driveAmt);
+    // Drive toggle bypasses the stage without disturbing the rolled amount.
+    p.drive = (get (driveOn) >= 0.5f) ? get (driveAmt) : 0.0f;
     return p;
 }
 
@@ -140,15 +143,17 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
-    // Reverb.
+    // Reverb (skipped entirely when its toggle is off).
+    const bool  revOn  = apvts.getRawParameterValue (chaos::params::reverbOn)->load() >= 0.5f;
     const float revMix = apvts.getRawParameterValue (chaos::params::reverbMix)->load();
-    reverbParams.wetLevel = revMix;
-    reverbParams.dryLevel = 1.0f - revMix * 0.5f;
-    reverbParams.roomSize = 0.6f;
-    reverbParams.width = 1.0f;
-    reverb.setParameters (reverbParams);
-    if (revMix > 0.001f)
+    if (revOn && revMix > 0.001f)
     {
+        reverbParams.wetLevel = revMix;
+        reverbParams.dryLevel = 1.0f - revMix * 0.5f;
+        reverbParams.roomSize = 0.6f;
+        reverbParams.width = 1.0f;
+        reverb.setParameters (reverbParams);
+
         juce::dsp::AudioBlock<float> block (buffer);
         juce::dsp::ProcessContextReplacing<float> ctx (block);
         reverb.process (ctx);

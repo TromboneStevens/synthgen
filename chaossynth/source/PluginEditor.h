@@ -38,5 +38,16 @@ private:
     juce::Label      chaosLabel { {}, "CHAOS" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> chaosAttach;
 
+    // Per-effect on/off toggles. Independent of the randomizer: flip one off to
+    // hear the dry synth, back on to restore exactly the rolled amount.
+    struct FxToggle
+    {
+        juce::ToggleButton button;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attach;
+    };
+    void addFxToggle (const juce::String& paramID, const juce::String& text);
+    juce::OwnedArray<FxToggle> fxToggles;
+    juce::Label fxLabel { {}, "FX" };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthEditor)
 };
