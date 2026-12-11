@@ -53,6 +53,26 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
     p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
 
+    p.push_back (std::make_unique<P> (lfo2Rate, "LFO2 Rate", logRange (0.05f, 30.0f), 4.0f));
+    p.push_back (std::make_unique<P> (lfo2ToCutoff, "LFO2->Cutoff", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (lfo2ToPitch, "LFO2->Pitch", Range (0.0f, 1.0f), 0.0f));
+
+    // Modulation matrix slots.
+    juce::StringArray modSources { "LFO1", "LFO2", "AmpEnv", "FiltEnv", "Velocity" };
+    juce::StringArray modDests   { "Off", "Cutoff", "Pitch", "Osc2 Lvl", "FM", "Pan", "Volume" };
+    for (int i = 1; i <= chaos::params::kNumModSlots; ++i)
+    {
+        p.push_back (std::make_unique<juce::AudioParameterChoice> (
+            juce::String::formatted (chaos::params::modSrcFmt, i),
+            juce::String::formatted ("Mod%d Src", i), modSources, 0));
+        p.push_back (std::make_unique<juce::AudioParameterChoice> (
+            juce::String::formatted (chaos::params::modDstFmt, i),
+            juce::String::formatted ("Mod%d Dst", i), modDests, 0));
+        p.push_back (std::make_unique<P> (
+            juce::String::formatted (chaos::params::modDepthFmt, i),
+            juce::String::formatted ("Mod%d Depth", i), Range (-1.0f, 1.0f), 0.0f));
+    }
+
     p.push_back (std::make_unique<P> (unisonVoices, "Unison", Range (1.0f, 7.0f, 1.0f), 1.0f));
     p.push_back (std::make_unique<P> (unisonDetune, "Detune", Range (0.0f, 1.0f), 0.2f));
     p.push_back (std::make_unique<P> (unisonWidth, "Width", Range (0.0f, 1.0f), 0.5f));
@@ -150,6 +170,16 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
     p.lfoRate = get (lfoRate);
     p.lfoToCutoff = get (lfoToCutoff);
     p.lfoToPitch = get (lfoToPitch);
+    p.lfo2Rate = get (lfo2Rate);
+    p.lfo2ToCutoff = get (lfo2ToCutoff);
+    p.lfo2ToPitch = get (lfo2ToPitch);
+    auto getId = [this] (const juce::String& id) { return apvts.getRawParameterValue (id)->load(); };
+    for (int i = 0; i < chaos::params::kNumModSlots; ++i)
+    {
+        p.mods[i].src   = (int) getId (juce::String::formatted (chaos::params::modSrcFmt,   i + 1));
+        p.mods[i].dst   = (int) getId (juce::String::formatted (chaos::params::modDstFmt,   i + 1));
+        p.mods[i].depth =       getId (juce::String::formatted (chaos::params::modDepthFmt, i + 1));
+    }
     p.noiseLevel = get (noiseLevel);
     p.pitchEnvAmt = get (pitchEnvAmt);
     p.pitchEnvDecay = get (pitchEnvDecay);

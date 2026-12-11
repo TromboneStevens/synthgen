@@ -85,6 +85,40 @@ void Randomizer::randomizeFx (juce::AudioProcessorValueTreeState& apvts, float c
     setParam (apvts, reverbMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
 }
 
+void Randomizer::randomizeMod (juce::AudioProcessorValueTreeState& apvts, float chaos,
+                               float movement)
+{
+    using namespace chaos::params;
+
+    // LFO 2.
+    setParam (apvts, lfo2Rate, rangedLog (0.05f, 30.0f, 1.0f, 8.0f, chaos));
+    setParam (apvts, lfo2ToCutoff, chaosChance (0.3f * movement + 0.1f, chaos)
+                                       ? ranged (0.0f, 1.0f, 0.0f, 0.3f, chaos) : 0.0f);
+    setParam (apvts, lfo2ToPitch, 0.0f);
+
+    // Mod matrix: wire up each slot with a probability driven by movement.
+    for (int i = 1; i <= kNumModSlots; ++i)
+    {
+        const juce::String s = juce::String::formatted (modSrcFmt, i);
+        const juce::String d = juce::String::formatted (modDstFmt, i);
+        const juce::String dep = juce::String::formatted (modDepthFmt, i);
+
+        if (chaosChance (0.25f * movement, chaos * 0.6f + 0.2f))
+        {
+            setParam (apvts, s, (float) pickInt (0, 4));   // any source
+            // Favour musical destinations (cutoff/pitch/pan) over extremes.
+            setParam (apvts, d, (float) pickWeighted ({1, 2, 3, 4, 5, 6},
+                                                      {4, 2, 2, 2, 3, 1}));
+            setParam (apvts, dep, ranged (-1.0f, 1.0f, -0.4f, 0.4f, chaos));
+        }
+        else
+        {
+            setParam (apvts, d, 0.0f); // Off
+            setParam (apvts, dep, 0.0f);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------
@@ -263,6 +297,7 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
     setParam (apvts, driveOn, chaosChance (0.3f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 1.0f, 0.15f, 0.5f, chaos));
     randomizeFx (apvts, chaos, 0.35f, 0.3f, 0.3f, 0.4f);
+    randomizeMod (apvts, chaos, 0.8f);
 }
 
 // ---------------------------------------------------------------------------
@@ -331,6 +366,7 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, driveAmt, ranged (0.0f, 0.8f, 0.15f, 0.45f, chaos));
     // Bass usually stays dry and mono-ish.
     randomizeFx (apvts, chaos, 0.1f, 0.1f, 0.15f, 0.1f);
+    randomizeMod (apvts, chaos, 0.3f); // subtle movement
 }
 
 // ---------------------------------------------------------------------------
@@ -393,6 +429,7 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, driveAmt, ranged (0.0f, 0.9f, 0.1f, 0.4f, chaos));
     // Leads love space and movement.
     randomizeFx (apvts, chaos, 0.5f, 0.35f, 0.5f, 0.6f);
+    randomizeMod (apvts, chaos, 0.9f); // lots of movement
 }
 
 // ---------------------------------------------------------------------------
@@ -453,6 +490,7 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
     setParam (apvts, driveAmt, ranged (0.0f, 0.8f, 0.1f, 0.4f, chaos));
     // Plucks shine with delay + reverb space.
     randomizeFx (apvts, chaos, 0.35f, 0.25f, 0.55f, 0.55f);
+    randomizeMod (apvts, chaos, 0.5f);
 }
 
 // ---------------------------------------------------------------------------
@@ -541,4 +579,6 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
     setParam (apvts, driveAmt, ranged (0.0f, 0.9f, 0.2f, 0.6f, chaos));
     // Drums mostly dry; a little reverb/delay occasionally, no chorus/phaser.
     randomizeFx (apvts, chaos, 0.05f, 0.05f, 0.2f, 0.25f);
+    // Drums keep mod minimal (the hit is already shaped by the pitch env).
+    randomizeMod (apvts, chaos, 0.1f);
 }

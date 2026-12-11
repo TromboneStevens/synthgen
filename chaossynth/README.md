@@ -48,6 +48,19 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 5. Use the **FX** toggles to hear each effect in/out.
 6. Tweak any knob by hand; your edits stick until the next randomize.
 
+### Modulation
+
+Two LFOs (each routable to cutoff/pitch) plus a **4-slot modulation matrix**:
+each slot routes a **source** (LFO1, LFO2, Amp Env, Filter Env, Velocity) to a
+**destination** (Cutoff, Pitch, Osc2 Level, FM, Pan, Volume) with a bipolar
+depth. This is what makes patches evolve and feel alive; the randomizer wires
+slots up per category (leads get lots of movement, drums almost none).
+
+### Voice
+
+- **Mono** toggle + **Glide** (portamento) for expressive bass/lead slides.
+- **Band-limited** saw/square (PolyBLEP) to keep high notes clean (no aliasing).
+
 ### Effects
 
 Five effects, each with an independent on/off toggle plus amount, chained

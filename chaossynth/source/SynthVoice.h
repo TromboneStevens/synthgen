@@ -48,9 +48,19 @@ public:
         float unisonWidth = 0.5f;         // 0..1 stereo spread
         float fmAmount = 0.0f;            // 0..1 osc1 -> osc2 phase modulation
         float glideTime = 0.0f;           // seconds; 0 = instant pitch
+
+        float lfo2Rate = 4.0f, lfo2ToCutoff = 0.0f, lfo2ToPitch = 0.0f;
+
+        // 4 mod-matrix slots: source index, destination index, depth (-1..1).
+        struct ModSlot { int src = 0; int dst = 0; float depth = 0.0f; };
+        ModSlot mods[4];
     };
 
     static constexpr int kMaxUnison = 7;
+
+    // Mod sources / destinations (must match the choice param ordering).
+    enum ModSrc  { SrcLfo1 = 0, SrcLfo2, SrcAmpEnv, SrcFiltEnv, SrcVelocity };
+    enum ModDest { DstOff = 0, DstCutoff, DstPitch, DstOsc2Level, DstFM, DstPan, DstVolume };
 
     ChaosVoice();
 
@@ -107,6 +117,7 @@ private:
     float phase1 [kMaxUnison] = { 0.0f };
     float phase2 [kMaxUnison] = { 0.0f };
     float lfoPhase = 0.0f;
+    float lfo2Phase = 0.0f;
 
     float midiNoteHz = 440.0f;       // smoothed (current) pitch for glide
     float targetHz = 440.0f;         // target pitch
@@ -116,6 +127,12 @@ private:
     // retriggered on each note. This is what gives kicks/toms their "thump".
     float pitchEnvValue = 0.0f;      // current extra semitones (decays to 0)
     float pitchEnvCoeff = 0.0f;      // per-sample decay multiplier
+
+    // Envelope values for the current sample, advanced once in the mod-matrix
+    // block and reused by the cutoff and amp stages (so envs aren't advanced
+    // twice per sample).
+    float ampEnvCurrent = 0.0f;
+    float filterEnvCurrent = 0.0f;
 
     juce::ADSR ampEnv, filterEnv;
     juce::ADSR::Parameters ampEnvParams, filterEnvParams;

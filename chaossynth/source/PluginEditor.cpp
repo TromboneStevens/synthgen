@@ -29,6 +29,9 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (lfoRate,      "LFO Rate");
     addKnob (lfoToCutoff,  "LFO>Cut");
     addKnob (lfoToPitch,   "LFO>Pit");
+    addKnob (lfo2Rate,     "LFO2 Rate");
+    addKnob (lfo2ToCutoff, "LFO2>Cut");
+    addKnob (lfo2ToPitch,  "LFO2>Pit");
     addKnob (unisonVoices, "Unison");
     addKnob (unisonDetune, "Detune");
     addKnob (unisonWidth,  "Width");
@@ -110,7 +113,14 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addPad (chaos::kit::Hat,   "HAT");
     refreshKitUI();
 
-    setSize (860, 720);
+    // Mod matrix section.
+    modLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    modLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+    addAndMakeVisible (modLabel);
+    for (int i = 1; i <= chaos::params::kNumModSlots; ++i)
+        addModRow (i);
+
+    setSize (860, 820);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
@@ -198,6 +208,29 @@ void ChaosSynthEditor::refreshKitUI()
         c->button.setAlpha (kit ? 0.4f : 1.0f);
 }
 
+void ChaosSynthEditor::addModRow (int slot)
+{
+    auto* row = new ModRow();
+
+    row->src.addItemList ({ "LFO1", "LFO2", "AmpEnv", "FiltEnv", "Velocity" }, 1);
+    row->dst.addItemList ({ "Off", "Cutoff", "Pitch", "Osc2 Lvl", "FM", "Pan", "Volume" }, 1);
+    addAndMakeVisible (row->src);
+    addAndMakeVisible (row->dst);
+
+    row->depth.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    row->depth.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
+    addAndMakeVisible (row->depth);
+
+    row->srcAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processor.apvts, juce::String::formatted (chaos::params::modSrcFmt, slot), row->src);
+    row->dstAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processor.apvts, juce::String::formatted (chaos::params::modDstFmt, slot), row->dst);
+    row->depthAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        processor.apvts, juce::String::formatted (chaos::params::modDepthFmt, slot), row->depth);
+
+    modRows.add (row);
+}
+
 void ChaosSynthEditor::paint (juce::Graphics& g)
 {
     juce::ColourGradient grad (juce::Colour (0xff1b1030), 0, 0,
@@ -235,6 +268,17 @@ void ChaosSynthEditor::resized()
     fxLabel.setBounds (fxStrip.removeFromLeft (40));
     for (auto* t : fxToggles)
         t->button.setBounds (fxStrip.removeFromLeft (110).reduced (2));
+
+    // Bottom: mod matrix (4 rows).
+    auto modArea = area.removeFromBottom (140);
+    modLabel.setBounds (modArea.removeFromTop (20).withTrimmedLeft (16));
+    for (auto* row : modRows)
+    {
+        auto r = modArea.removeFromTop (28).reduced (16, 2);
+        row->src.setBounds   (r.removeFromLeft (110).reduced (2));
+        row->dst.setBounds   (r.removeFromLeft (110).reduced (2));
+        row->depth.setBounds (r.removeFromLeft (70).reduced (2));
+    }
 
     // Right-side MPC pad column.
     auto padCol = area.removeFromRight (150);

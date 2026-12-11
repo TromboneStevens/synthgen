@@ -61,6 +61,19 @@ namespace chaos::params
     static constexpr auto monoMode      = "mono_mode";      // bool: 1 voice, legato
     static constexpr auto glideTime     = "glide_time";     // seconds (portamento)
 
+    // Second LFO -----------------------------------------------------------
+    static constexpr auto lfo2Rate      = "lfo2_rate";      // Hz (log)
+    static constexpr auto lfo2ToCutoff  = "lfo2_to_cutoff"; // 0..1
+    static constexpr auto lfo2ToPitch   = "lfo2_to_pitch";  // 0..1
+
+    // Modulation matrix: 4 slots. Each = source + destination + depth.
+    // Sources:      0 LFO1  1 LFO2  2 AmpEnv  3 FilterEnv  4 Velocity
+    // Destinations: 0 Off   1 Cutoff 2 Pitch  3 Osc2 Level 4 FM  5 Pan  6 Volume
+    static constexpr int   kNumModSlots = 4;
+    static constexpr auto  modSrcFmt    = "mod%d_src";      // choice
+    static constexpr auto  modDstFmt    = "mod%d_dst";      // choice
+    static constexpr auto  modDepthFmt  = "mod%d_depth";    // -1..1
+
     // Noise + pitch envelope (the two ingredients that make real percussion) -
     static constexpr auto noiseLevel    = "noise_level";    // 0..1 white-noise osc
     static constexpr auto pitchEnvAmt   = "pitch_env_amt";  // semitones added at note start, decays to 0

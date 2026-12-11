@@ -55,6 +55,11 @@ private:
     void  randomizeFx (juce::AudioProcessorValueTreeState& apvts, float chaos,
                        float chorusP, float phaserP, float delayP, float reverbP);
 
+    // Roll LFO2 and the mod-matrix slots. movement 0..1 scales how much
+    // modulation gets wired up (and chaos widens the ranges).
+    void  randomizeMod (juce::AudioProcessorValueTreeState& apvts, float chaos,
+                        float movement);
+
     // --- per-category patch builders -------------------------------------
     void randomizeRandom (juce::AudioProcessorValueTreeState&, float chaos);
     void randomizeBass   (juce::AudioProcessorValueTreeState&, float chaos);

@@ -72,5 +72,17 @@ private:
     juce::OwnedArray<Pad> pads;
     juce::Label padsLabel { {}, "PADS" };
 
+    // Modulation matrix rows: [source combo][dest combo][depth knob].
+    struct ModRow
+    {
+        juce::ComboBox src, dst;
+        juce::Slider   depth;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> srcAtt, dstAtt;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>   depthAtt;
+    };
+    juce::OwnedArray<ModRow> modRows;
+    juce::Label modLabel { {}, "MOD MATRIX" };
+    void addModRow (int slot);
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthEditor)
 };
