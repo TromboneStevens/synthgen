@@ -1,0 +1,68 @@
+# ChaosSynth
+
+A small polyphonic VST3 synth built with [JUCE](https://juce.com) whose whole
+point is the **RANDOMIZE** button: one click rewrites every parameter to a
+fresh patch, and a **CHAOS** slider controls how far it strays — from tame and
+musical to completely unhinged. No preset files, no reloads: the sound changes
+instantly, live, inside your DAW.
+
+This is the native, in-DAW answer to the earlier Python `synthgen` tool, which
+could only write Vital preset files that had to be reloaded by hand.
+
+## What it is
+
+- **Formats:** VST3 + a standalone app (same code).
+- **Engine:** 2 oscillators (sine/saw/square/triangle) → state-variable filter
+  (LP/BP/HP) with its own envelope → amp envelope → waveshaper drive → reverb.
+  One LFO routable to cutoff and pitch. 8-voice polyphony.
+- **The chaos knob:** scales the sampling window of every randomized parameter.
+  At 0 it stays near safe, musical sweet spots; at 1 it uses each parameter's
+  full range — wild intervals, screaming resonance, deep modulation, heavy FX.
+
+## Build & install
+
+See **[BUILDING_WINDOWS.md](BUILDING_WINDOWS.md)** for the complete from-zero
+Windows setup (Visual Studio + build + installing into FL Studio).
+
+Short version, once a C++ toolchain with CMake is present:
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release   # first run downloads JUCE
+cmake --build build --config Release --target ChaosSynth_VST3
+```
+
+The plugin lands in `build/ChaosSynth_artefacts/Release/VST3/ChaosSynth.vst3`.
+JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
+
+## Using it
+
+1. Load ChaosSynth on an instrument channel and play some notes.
+2. Hit **RANDOMIZE** for a new patch. Keep hitting it.
+3. Drag **CHAOS** up for wilder results, down for tamer ones.
+4. Tweak any knob by hand; your edits stick until the next randomize.
+
+Patch state saves/loads with your DAW project like any plugin.
+
+## Code layout
+
+| File | Role |
+|---|---|
+| `source/Parameters.h` | every parameter ID in one place (the shared contract) |
+| `source/PluginProcessor.*` | parameter layout, voices, effects, audio render |
+| `source/SynthVoice.*` | one polyphonic voice: oscillators, filter, envelopes, LFO, drive |
+| `source/Randomizer.*` | the chaos engine — bounded, chaos-scaled sampling |
+| `source/PluginEditor.*` | GUI: knob grid, RANDOMIZE button, CHAOS slider |
+| `CMakeLists.txt` | build config; fetches JUCE automatically |
+
+## Roadmap
+
+- More oscillators / wavetables for richer timbres.
+- A real modulation matrix (multiple LFOs + envelopes → many destinations).
+- More effects (chorus, phaser, delay) in the randomizer.
+- Category constraints (Bass / Lead / Pad) like the Python profiles, so the
+  dice can be told what *kind* of sound to roll.
+
+## License
+
+GPLv3, matching JUCE's open-source license. JUCE is © its authors and is
+fetched at build time, not vendored here.

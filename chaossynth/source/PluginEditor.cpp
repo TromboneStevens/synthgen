@@ -1,0 +1,115 @@
+#include "PluginEditor.h"
+#include "Parameters.h"
+
+ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
+    : AudioProcessorEditor (&p), processor (p)
+{
+    using namespace chaos::params;
+
+    // Knob grid, in display order.
+    addKnob (osc1Wave,     "Osc1 Wave");
+    addKnob (osc1Level,    "Osc1 Lvl");
+    addKnob (osc1Semi,     "Osc1 Semi");
+    addKnob (osc2Wave,     "Osc2 Wave");
+    addKnob (osc2Level,    "Osc2 Lvl");
+    addKnob (osc2Semi,     "Osc2 Semi");
+    addKnob (osc2Detune,   "Osc2 Detune");
+    addKnob (filterType,   "Flt Type");
+    addKnob (filterCutoff, "Cutoff");
+    addKnob (filterRes,    "Reso");
+    addKnob (filterEnvAmt, "Flt Env");
+    addKnob (ampAttack,    "Amp A");
+    addKnob (ampDecay,     "Amp D");
+    addKnob (ampSustain,   "Amp S");
+    addKnob (ampRelease,   "Amp R");
+    addKnob (fenvAttack,   "FEnv A");
+    addKnob (fenvDecay,    "FEnv D");
+    addKnob (fenvSustain,  "FEnv S");
+    addKnob (fenvRelease,  "FEnv R");
+    addKnob (lfoRate,      "LFO Rate");
+    addKnob (lfoToCutoff,  "LFO>Cut");
+    addKnob (lfoToPitch,   "LFO>Pit");
+    addKnob (driveAmt,     "Drive");
+    addKnob (reverbMix,    "Reverb");
+    addKnob (masterGain,   "Master");
+
+    // Randomize button.
+    randomizeButton.onClick = [this] { processor.randomizeNow(); };
+    randomizeButton.setColour (juce::TextButton::buttonColourId,
+                               juce::Colour (0xff8e2de2));
+    addAndMakeVisible (randomizeButton);
+
+    // Chaos slider.
+    chaosSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+    chaosSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 60, 20);
+    chaosAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        processor.apvts, ::chaos::params::chaos, chaosSlider);
+    addAndMakeVisible (chaosSlider);
+
+    chaosLabel.setJustificationType (juce::Justification::centredLeft);
+    chaosLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    addAndMakeVisible (chaosLabel);
+
+    setSize (720, 460);
+}
+
+ChaosSynthEditor::~ChaosSynthEditor() = default;
+
+void ChaosSynthEditor::addKnob (const juce::String& paramID, const juce::String& text)
+{
+    auto* k = new Knob();
+    k->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    k->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 16);
+    addAndMakeVisible (k->slider);
+
+    k->label.setText (text, juce::dontSendNotification);
+    k->label.setJustificationType (juce::Justification::centred);
+    k->label.setColour (juce::Label::textColourId, juce::Colours::white);
+    k->label.setFont (juce::FontOptions (12.0f));
+    addAndMakeVisible (k->label);
+
+    k->attach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        processor.apvts, paramID, k->slider);
+
+    knobs.add (k);
+}
+
+void ChaosSynthEditor::paint (juce::Graphics& g)
+{
+    juce::ColourGradient grad (juce::Colour (0xff1b1030), 0, 0,
+                               juce::Colour (0xff0a0a14), 0, (float) getHeight(), false);
+    g.setGradientFill (grad);
+    g.fillAll();
+
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::FontOptions (22.0f).withStyle ("Bold"));
+    g.drawText ("ChaosSynth", 16, 10, 300, 28, juce::Justification::centredLeft);
+}
+
+void ChaosSynthEditor::resized()
+{
+    auto area = getLocalBounds();
+
+    // Top strip: title (left) + randomize + chaos (right).
+    auto top = area.removeFromTop (48);
+    top.removeFromLeft (170); // leave room for the painted title
+    randomizeButton.setBounds (top.removeFromLeft (150).reduced (6));
+    chaosLabel.setBounds (top.removeFromLeft (60));
+    chaosSlider.setBounds (top.reduced (6));
+
+    // Knob grid.
+    const int cols = 6;
+    const int cellW = area.getWidth() / cols;
+    const int cellH = 96;
+    for (int i = 0; i < knobs.size(); ++i)
+    {
+        const int col = i % cols;
+        const int row = i / cols;
+        juce::Rectangle<int> cell (area.getX() + col * cellW,
+                                   area.getY() + row * cellH,
+                                   cellW, cellH);
+        auto labelArea = cell.removeFromBottom (16);
+        knobs[i]->slider.setBounds (cell.reduced (6));
+        knobs[i]->label.setBounds (labelArea);
+    }
+}

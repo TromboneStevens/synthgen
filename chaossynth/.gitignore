@@ -1,0 +1,12 @@
+# CMake build output
+build/
+cmake-build-*/
+
+# Sandbox-only compile stubs (Linux X11 headers; not needed on Windows/macOS)
+.x11stub/
+
+# OS / editor cruft
+.DS_Store
+*.user
+.vscode/
+.idea/

@@ -1,0 +1,82 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
+
+/** A sound the voice can play. One shared sound, any note triggers it. */
+struct ChaosSound : public juce::SynthesiserSound
+{
+    bool appliesToNote (int) override    { return true; }
+    bool appliesToChannel (int) override { return true; }
+};
+
+/**
+    One polyphonic voice: two oscillators summed, through a state-variable
+    filter driven by a dedicated filter envelope and an LFO, then an amp
+    envelope and a waveshaper drive stage. Per-voice reverb/master are applied
+    at the processor level.
+
+    The voice pulls its live settings from a Params struct that the processor
+    refreshes from the parameter tree each block, so turning a knob (or hitting
+    randomize) is heard immediately.
+*/
+class ChaosVoice : public juce::SynthesiserVoice
+{
+public:
+    /** Plain snapshot of control values, refreshed by the processor per block. */
+    struct Params
+    {
+        int   osc1Wave = 1;   float osc1Level = 0.5f; float osc1Semi = 0.0f;
+        int   osc2Wave = 1;   float osc2Level = 0.3f; float osc2Semi = 0.0f;
+        float osc2Detune = 0.0f;
+
+        int   filterType = 0; float cutoff = 1200.0f; float res = 0.3f;
+        float filterEnvAmt = 0.4f;
+
+        float ampA = 0.01f, ampD = 0.2f, ampS = 0.7f, ampR = 0.3f;
+        float fA = 0.01f, fD = 0.3f, fS = 0.3f, fR = 0.3f;
+
+        float lfoRate = 2.0f, lfoToCutoff = 0.0f, lfoToPitch = 0.0f;
+        float drive = 0.0f;
+    };
+
+    ChaosVoice();
+
+    bool canPlaySound (juce::SynthesiserSound* s) override
+    {
+        return dynamic_cast<ChaosSound*> (s) != nullptr;
+    }
+
+    void prepare (const juce::dsp::ProcessSpec& spec);
+    void setParams (const Params& p) { params = p; }
+
+    void startNote (int midiNote, float velocity,
+                    juce::SynthesiserSound*, int currentPitchWheel) override;
+    void stopNote (float velocity, bool allowTailOff) override;
+    void pitchWheelMoved (int) override {}
+    void controllerMoved (int, int) override {}
+
+    void renderNextBlock (juce::AudioBuffer<float>& output,
+                          int startSample, int numSamples) override;
+
+private:
+    float waveSample (int waveType, float phase) const;
+
+    double sampleRate = 44100.0;
+
+    Params params;
+
+    // Two oscillator phases (0..1).
+    float phase1 = 0.0f, phase2 = 0.0f;
+    float lfoPhase = 0.0f;
+
+    float midiNoteHz = 440.0f;
+    float level = 0.0f;              // note velocity gain
+
+    juce::ADSR ampEnv, filterEnv;
+    juce::ADSR::Parameters ampEnvParams, filterEnvParams;
+
+    juce::dsp::StateVariableTPTFilter<float> filter;
+
+    bool active = false;
+};

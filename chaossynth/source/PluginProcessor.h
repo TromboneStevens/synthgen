@@ -1,0 +1,63 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
+#include "SynthVoice.h"
+#include "Randomizer.h"
+
+/**
+    ChaosSynth processor.
+
+    A small polyphonic subtractive/phase synth whose whole reason for existing
+    is the Randomize button: one click rewrites every parameter, scaled by the
+    chaos slider, so you can audition fresh patches instantly inside the DAW.
+*/
+class ChaosSynthProcessor : public juce::AudioProcessor
+{
+public:
+    ChaosSynthProcessor();
+    ~ChaosSynthProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "ChaosSynth"; }
+    bool acceptsMidi() const override  { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int sizeInBytes) override;
+
+    // Exposed to the editor.
+    juce::AudioProcessorValueTreeState apvts;
+    void randomizeNow();                       // called by the dice button
+
+private:
+    ChaosVoice::Params gatherParams();         // read tree -> plain struct
+
+    juce::Synthesiser synth;
+    static constexpr int kNumVoices = 8;
+
+    Randomizer randomizer;
+
+    // Processor-level effects.
+    juce::dsp::Reverb reverb;
+    juce::dsp::Reverb::Parameters reverbParams;
+
+    double currentSampleRate = 44100.0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthProcessor)
+};

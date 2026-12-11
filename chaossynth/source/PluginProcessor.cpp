@@ -1,0 +1,190 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "Parameters.h"
+
+using APVTS = juce::AudioProcessorValueTreeState;
+using Range = juce::NormalisableRange<float>;
+
+namespace
+{
+    // A log-ish skewed range for frequencies / times so the knob feels even.
+    Range logRange (float lo, float hi)
+    {
+        Range r (lo, hi);
+        r.setSkewForCentre (std::sqrt (lo * hi));
+        return r;
+    }
+}
+
+APVTS::ParameterLayout chaos::params::createLayout()
+{
+    using P = juce::AudioParameterFloat;
+    using C = juce::AudioParameterChoice;
+    std::vector<std::unique_ptr<juce::RangedAudioParameter>> p;
+
+    auto waveChoices = juce::StringArray { "Sine", "Saw", "Square", "Triangle" };
+
+    p.push_back (std::make_unique<C> (osc1Wave, "Osc1 Wave", waveChoices, 1));
+    p.push_back (std::make_unique<P> (osc1Level, "Osc1 Level", Range (0.0f, 1.0f), 0.5f));
+    p.push_back (std::make_unique<P> (osc1Semi, "Osc1 Semi", Range (-24.0f, 24.0f, 1.0f), 0.0f));
+
+    p.push_back (std::make_unique<C> (osc2Wave, "Osc2 Wave", waveChoices, 1));
+    p.push_back (std::make_unique<P> (osc2Level, "Osc2 Level", Range (0.0f, 1.0f), 0.3f));
+    p.push_back (std::make_unique<P> (osc2Semi, "Osc2 Semi", Range (-24.0f, 24.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (osc2Detune, "Osc2 Detune", Range (-50.0f, 50.0f), 0.0f));
+
+    p.push_back (std::make_unique<C> (filterType, "Filter Type",
+                                      juce::StringArray { "LP", "BP", "HP" }, 0));
+    p.push_back (std::make_unique<P> (filterCutoff, "Cutoff", logRange (60.0f, 16000.0f), 1200.0f));
+    p.push_back (std::make_unique<P> (filterRes, "Resonance", Range (0.0f, 1.0f), 0.3f));
+    p.push_back (std::make_unique<P> (filterEnvAmt, "Filter Env", Range (-1.0f, 1.0f), 0.4f));
+
+    p.push_back (std::make_unique<P> (ampAttack, "Amp Attack", logRange (0.001f, 3.0f), 0.01f));
+    p.push_back (std::make_unique<P> (ampDecay, "Amp Decay", logRange (0.02f, 4.0f), 0.2f));
+    p.push_back (std::make_unique<P> (ampSustain, "Amp Sustain", Range (0.0f, 1.0f), 0.7f));
+    p.push_back (std::make_unique<P> (ampRelease, "Amp Release", logRange (0.01f, 4.0f), 0.3f));
+
+    p.push_back (std::make_unique<P> (fenvAttack, "FEnv Attack", logRange (0.001f, 3.0f), 0.01f));
+    p.push_back (std::make_unique<P> (fenvDecay, "FEnv Decay", logRange (0.02f, 4.0f), 0.3f));
+    p.push_back (std::make_unique<P> (fenvSustain, "FEnv Sustain", Range (0.0f, 1.0f), 0.3f));
+    p.push_back (std::make_unique<P> (fenvRelease, "FEnv Release", logRange (0.01f, 4.0f), 0.3f));
+
+    p.push_back (std::make_unique<P> (lfoRate, "LFO Rate", logRange (0.05f, 30.0f), 2.0f));
+    p.push_back (std::make_unique<P> (lfoToCutoff, "LFO->Cutoff", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (lfoToPitch, "LFO->Pitch", Range (0.0f, 1.0f), 0.0f));
+
+    p.push_back (std::make_unique<P> (driveAmt, "Drive", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (reverbMix, "Reverb", Range (0.0f, 1.0f), 0.0f));
+
+    p.push_back (std::make_unique<P> (masterGain, "Master", Range (0.0f, 1.0f), 0.8f));
+    p.push_back (std::make_unique<P> (chaos, "Chaos", Range (0.0f, 1.0f), 0.6f));
+
+    return { p.begin(), p.end() };
+}
+
+ChaosSynthProcessor::ChaosSynthProcessor()
+    : AudioProcessor (BusesProperties()
+          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMS", chaos::params::createLayout())
+{
+    synth.addSound (new ChaosSound());
+    for (int i = 0; i < kNumVoices; ++i)
+        synth.addVoice (new ChaosVoice());
+}
+
+void ChaosSynthProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    currentSampleRate = sampleRate;
+    synth.setCurrentPlaybackSampleRate (sampleRate);
+
+    juce::dsp::ProcessSpec spec;
+    spec.sampleRate = sampleRate;
+    spec.maximumBlockSize = (juce::uint32) samplesPerBlock;
+    spec.numChannels = 2;
+
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+        if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
+            v->prepare (spec);
+
+    reverb.prepare (spec);
+}
+
+bool ChaosSynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo()
+        || out == juce::AudioChannelSet::mono();
+}
+
+ChaosVoice::Params ChaosSynthProcessor::gatherParams()
+{
+    using namespace chaos::params;
+    auto get = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+
+    ChaosVoice::Params p;
+    p.osc1Wave = (int) get (osc1Wave);
+    p.osc1Level = get (osc1Level);
+    p.osc1Semi = get (osc1Semi);
+    p.osc2Wave = (int) get (osc2Wave);
+    p.osc2Level = get (osc2Level);
+    p.osc2Semi = get (osc2Semi);
+    p.osc2Detune = get (osc2Detune);
+
+    p.filterType = (int) get (filterType);
+    p.cutoff = get (filterCutoff);
+    p.res = get (filterRes);
+    p.filterEnvAmt = get (filterEnvAmt);
+
+    p.ampA = get (ampAttack); p.ampD = get (ampDecay);
+    p.ampS = get (ampSustain); p.ampR = get (ampRelease);
+    p.fA = get (fenvAttack); p.fD = get (fenvDecay);
+    p.fS = get (fenvSustain); p.fR = get (fenvRelease);
+
+    p.lfoRate = get (lfoRate);
+    p.lfoToCutoff = get (lfoToCutoff);
+    p.lfoToPitch = get (lfoToPitch);
+    p.drive = get (driveAmt);
+    return p;
+}
+
+void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+                                        juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();
+
+    const auto params = gatherParams();
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+        if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
+            v->setParams (params);
+
+    synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
+
+    // Reverb.
+    const float revMix = apvts.getRawParameterValue (chaos::params::reverbMix)->load();
+    reverbParams.wetLevel = revMix;
+    reverbParams.dryLevel = 1.0f - revMix * 0.5f;
+    reverbParams.roomSize = 0.6f;
+    reverbParams.width = 1.0f;
+    reverb.setParameters (reverbParams);
+    if (revMix > 0.001f)
+    {
+        juce::dsp::AudioBlock<float> block (buffer);
+        juce::dsp::ProcessContextReplacing<float> ctx (block);
+        reverb.process (ctx);
+    }
+
+    // Master gain.
+    const float gain = apvts.getRawParameterValue (chaos::params::masterGain)->load();
+    buffer.applyGain (gain);
+}
+
+void ChaosSynthProcessor::randomizeNow()
+{
+    const float c = apvts.getRawParameterValue (chaos::params::chaos)->load();
+    randomizer.randomize (apvts, c);
+}
+
+juce::AudioProcessorEditor* ChaosSynthProcessor::createEditor()
+{
+    return new ChaosSynthEditor (*this);
+}
+
+void ChaosSynthProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    if (auto xml = apvts.copyState().createXml())
+        copyXmlToBinary (*xml, dest);
+}
+
+void ChaosSynthProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        if (xml->hasTagName (apvts.state.getType()))
+            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+}
+
+// JUCE entry point.
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new ChaosSynthProcessor();
+}

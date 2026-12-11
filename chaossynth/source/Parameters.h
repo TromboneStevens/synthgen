@@ -1,0 +1,66 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+/**
+    Single source of truth for every plugin parameter.
+
+    Parameter IDs are plain strings used by both the DSP (to read values) and
+    the randomizer (to write values). Keeping them in one place means the
+    processor, editor, and randomizer can never drift out of sync.
+
+    The synth is intentionally compact for a first version: two oscillators, a
+    state-variable filter with its own envelope, an amp envelope, one LFO, and
+    two always-available effects. It is enough to produce wildly varied timbres
+    once the randomizer is let loose, and small enough to finish and build.
+*/
+namespace chaos::params
+{
+    // Oscillators ----------------------------------------------------------
+    static constexpr auto osc1Wave      = "osc1_wave";      // 0=sine 1=saw 2=square 3=triangle
+    static constexpr auto osc1Level     = "osc1_level";     // 0..1
+    static constexpr auto osc1Semi      = "osc1_semi";      // -24..24 semitones
+
+    static constexpr auto osc2Wave      = "osc2_wave";
+    static constexpr auto osc2Level     = "osc2_level";
+    static constexpr auto osc2Semi      = "osc2_semi";
+    static constexpr auto osc2Detune    = "osc2_detune";    // -50..50 cents
+
+    // Filter ---------------------------------------------------------------
+    static constexpr auto filterType    = "filter_type";    // 0=LP 1=BP 2=HP
+    static constexpr auto filterCutoff  = "filter_cutoff";  // Hz (log)
+    static constexpr auto filterRes     = "filter_res";     // 0..1
+    static constexpr auto filterEnvAmt  = "filter_env_amt"; // -1..1 (bipolar)
+
+    // Amp envelope ---------------------------------------------------------
+    static constexpr auto ampAttack     = "amp_attack";     // seconds
+    static constexpr auto ampDecay      = "amp_decay";
+    static constexpr auto ampSustain    = "amp_sustain";    // 0..1
+    static constexpr auto ampRelease    = "amp_release";
+
+    // Filter envelope ------------------------------------------------------
+    static constexpr auto fenvAttack    = "fenv_attack";
+    static constexpr auto fenvDecay     = "fenv_decay";
+    static constexpr auto fenvSustain   = "fenv_sustain";
+    static constexpr auto fenvRelease   = "fenv_release";
+
+    // LFO ------------------------------------------------------------------
+    static constexpr auto lfoRate       = "lfo_rate";       // Hz (log)
+    static constexpr auto lfoToCutoff   = "lfo_to_cutoff";  // 0..1
+    static constexpr auto lfoToPitch    = "lfo_to_pitch";   // 0..1
+
+    // Effects --------------------------------------------------------------
+    static constexpr auto driveAmt      = "drive_amt";      // 0..1 waveshaper drive
+    static constexpr auto reverbMix     = "reverb_mix";     // 0..1
+
+    // Master ---------------------------------------------------------------
+    static constexpr auto masterGain    = "master_gain";    // 0..1
+
+    // Meta -----------------------------------------------------------------
+    // Chaos is not a DSP parameter; it only scales how extreme the randomizer
+    // goes. Kept in the tree so its position is saved with the preset.
+    static constexpr auto chaos         = "chaos";          // 0..1
+
+    /** Builds the full parameter layout for the AudioProcessorValueTreeState. */
+    juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+}
