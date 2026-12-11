@@ -2,6 +2,7 @@
 /out/
 *.vital
 !synthgen/templates/*.vital
+!scripts/vital_init_base.vital
 
 # Python
 __pycache__/

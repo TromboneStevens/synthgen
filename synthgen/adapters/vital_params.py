@@ -45,6 +45,9 @@ _OSC_BOUNDS: dict[str, tuple[float, float]] = {
     "wave_frame": (0.0, 256.0),  # kNumOscillatorWaveFrames - 1
     "stereo_spread": (0.0, 1.0),
     "distortion_amount": (0.0, 1.0),
+    # Oscillator output routing: 0 = Filter 1, 1 = Filter 2, ... through the
+    # source-destinations and effect slots. Upper bound is conservative.
+    "destination": (0.0, 13.0),
 }
 
 _FILTER_BOUNDS: dict[str, tuple[float, float]] = {

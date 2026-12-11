@@ -10,7 +10,7 @@
     { "key": "osc_1_unison_voices", "dist": "fixed", "value": 1 },
 
     { "key": "filter_1_on", "dist": "fixed", "value": 1.0 },
-    { "key": "filter_1_osc1_input", "dist": "fixed", "value": 1.0 },
+    { "key": "osc_1_destination", "dist": "fixed", "value": 0 },
     { "key": "filter_1_model", "dist": "fixed", "value": 0 },
     { "key": "filter_1_style", "dist": "fixed", "value": 1 },
     { "key": "filter_1_cutoff", "dist": "log_uniform", "unit": "cutoff_hz", "low": 80, "high": 600 },

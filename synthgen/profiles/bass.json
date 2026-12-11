@@ -15,7 +15,7 @@
     { "key": "osc_2_level", "dist": "normal", "low": 0.4, "high": 0.8, "mean": 0.6 },
 
     { "key": "filter_1_on", "dist": "fixed", "value": 1.0 },
-    { "key": "filter_1_osc1_input", "dist": "fixed", "value": 1.0 },
+    { "key": "osc_1_destination", "dist": "fixed", "value": 0 },
     { "key": "filter_1_model", "dist": "categorical", "choices": [0, 2], "weights": [0.6, 0.4] },
     { "key": "filter_1_style", "dist": "categorical", "choices": [0, 1], "weights": [0.7, 0.3] },
     { "key": "filter_1_cutoff", "dist": "log_uniform", "unit": "cutoff_hz", "low": 60, "high": 800 },
