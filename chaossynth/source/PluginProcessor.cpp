@@ -219,8 +219,11 @@ void ChaosSynthProcessor::setKitMode (bool on)
 
 void ChaosSynthProcessor::triggerPiece (int piece)
 {
-    // Build a note-on now and a note-off shortly after, timestamped against the
-    // collector's clock, so a pad click plays the mapped drum piece.
+    // Send the note-on now. The note-off is scheduled on the message thread via
+    // a one-shot timer (below) rather than a future MIDI timestamp: a future
+    // timestamp risks the collector placing the note-off only a few samples
+    // after the note-on in the same block, gating the envelope open for an
+    // instant -- which produced a thin, clicky hit.
     const int note = chaos::kit::pieceNote (piece);
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
 
@@ -228,9 +231,22 @@ void ChaosSynthProcessor::triggerPiece (int piece)
     on.setTimeStamp (now);
     midiCollector.addMessageToQueue (on);
 
-    auto off = juce::MidiMessage::noteOff (1, note);
-    off.setTimeStamp (now + 0.15); // 150 ms gate; drums are short anyway
-    midiCollector.addMessageToQueue (off);
+    // Schedule the matching note-off ~250 ms later on the message thread.
+    struct NoteOff : public juce::Timer
+    {
+        NoteOff (juce::MidiMessageCollector& c, int n) : collector (c), noteNum (n)
+        { startTimer (250); }
+        void timerCallback() override
+        {
+            auto off = juce::MidiMessage::noteOff (1, noteNum);
+            off.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+            collector.addMessageToQueue (off);
+            delete this; // one-shot
+        }
+        juce::MidiMessageCollector& collector;
+        int noteNum;
+    };
+    new NoteOff (midiCollector, note);
 }
 
 juce::AudioProcessorEditor* ChaosSynthProcessor::createEditor()
