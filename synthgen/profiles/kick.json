@@ -1,0 +1,30 @@
+{
+  "name": "Kick",
+  "description": "Percussive kick/perc: low octave, sine/tri, 24dB LP, instant attack, zero sustain, fast pitch envelope blip.",
+  "preset_style": "kick",
+  "params": [
+    { "key": "osc_1_on", "dist": "fixed", "value": 1.0 },
+    { "key": "osc_1_transpose", "dist": "categorical", "choices": [-24, -12], "weights": [0.6, 0.4] },
+    { "key": "osc_1_wave_frame", "dist": "uniform", "low": 0, "high": 30 },
+    { "key": "osc_1_level", "dist": "normal", "low": 0.7, "high": 0.95, "mean": 0.85 },
+    { "key": "osc_1_unison_voices", "dist": "fixed", "value": 1 },
+
+    { "key": "filter_1_on", "dist": "fixed", "value": 1.0 },
+    { "key": "filter_1_osc1_input", "dist": "fixed", "value": 1.0 },
+    { "key": "filter_1_model", "dist": "fixed", "value": 0 },
+    { "key": "filter_1_style", "dist": "fixed", "value": 1 },
+    { "key": "filter_1_cutoff", "dist": "log_uniform", "unit": "cutoff_hz", "low": 80, "high": 600 },
+    { "key": "filter_1_resonance", "dist": "normal", "low": 0.1, "high": 0.4, "mean": 0.2 },
+
+    { "key": "env_1_attack", "dist": "log_uniform", "unit": "env_ms", "low": 0.2, "high": 5 },
+    { "key": "env_1_decay", "dist": "log_uniform", "unit": "env_ms", "low": 40, "high": 350 },
+    { "key": "env_1_sustain", "dist": "fixed", "value": 0.0 },
+    { "key": "env_1_release", "dist": "log_uniform", "unit": "env_ms", "low": 10, "high": 120 },
+
+    { "key": "polyphony", "dist": "fixed", "value": 1 },
+
+    { "key": "distortion_on", "dist": "categorical", "choices": [0, 1], "weights": [0.5, 0.5] },
+    { "key": "distortion_drive", "dist": "uniform", "low": 0.0, "high": 6.0 }
+  ],
+  "coupling": ["pitch_env_coupling", "resonance_drive_guardrail"]
+}

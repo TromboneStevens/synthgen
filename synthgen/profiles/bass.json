@@ -1,0 +1,36 @@
+{
+  "name": "Bass",
+  "description": "Mono/legato low-end patches: low octave, low-pass filter, short envelopes, a sub oscillator with locked phase.",
+  "preset_style": "bass",
+  "params": [
+    { "key": "osc_1_on", "dist": "fixed", "value": 1.0 },
+    { "key": "osc_1_transpose", "dist": "categorical", "choices": [-24, -12], "weights": [0.4, 0.6] },
+    { "key": "osc_1_wave_frame", "dist": "uniform", "low": 0, "high": 80 },
+    { "key": "osc_1_level", "dist": "normal", "low": 0.6, "high": 0.9, "mean": 0.75 },
+    { "key": "osc_1_unison_voices", "dist": "categorical", "choices": [1, 2], "weights": [0.7, 0.3] },
+    { "key": "osc_1_unison_detune", "dist": "normal", "low": 0.0, "high": 3.0, "mean": 1.5 },
+
+    { "key": "osc_2_on", "dist": "categorical", "choices": [0, 1], "weights": [0.3, 0.7] },
+    { "key": "osc_2_transpose", "dist": "fixed", "value": -12 },
+    { "key": "osc_2_level", "dist": "normal", "low": 0.4, "high": 0.8, "mean": 0.6 },
+
+    { "key": "filter_1_on", "dist": "fixed", "value": 1.0 },
+    { "key": "filter_1_osc1_input", "dist": "fixed", "value": 1.0 },
+    { "key": "filter_1_model", "dist": "categorical", "choices": [0, 2], "weights": [0.6, 0.4] },
+    { "key": "filter_1_style", "dist": "categorical", "choices": [0, 1], "weights": [0.7, 0.3] },
+    { "key": "filter_1_cutoff", "dist": "log_uniform", "unit": "cutoff_hz", "low": 60, "high": 800 },
+    { "key": "filter_1_resonance", "dist": "normal", "low": 0.1, "high": 0.65, "mean": 0.3 },
+
+    { "key": "env_1_attack", "dist": "log_uniform", "unit": "env_ms", "low": 0.5, "high": 15 },
+    { "key": "env_1_decay", "dist": "log_uniform", "unit": "env_ms", "low": 100, "high": 800 },
+    { "key": "env_1_sustain", "dist": "uniform", "low": 0.0, "high": 0.8 },
+    { "key": "env_1_release", "dist": "log_uniform", "unit": "env_ms", "low": 10, "high": 200 },
+
+    { "key": "polyphony", "dist": "fixed", "value": 1 },
+    { "key": "legato", "dist": "fixed", "value": 1.0 },
+
+    { "key": "distortion_on", "dist": "categorical", "choices": [0, 1], "weights": [0.6, 0.4] },
+    { "key": "distortion_drive", "dist": "uniform", "low": 0.0, "high": 10.0 }
+  ],
+  "coupling": ["sub_phase_integrity", "resonance_drive_guardrail"]
+}
