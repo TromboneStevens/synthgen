@@ -178,26 +178,42 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         p.osc2Semi += pitchCentre;
     };
 
-    // --- Kick: low sine/tri body + strong downward pitch drop -------------
+    // --- Kick: deep THUMP. A low sine body (~45-60 Hz), a punchy click, and a
+    //     fast, dramatic downward pitch drop. Kept tight so it thumps instead
+    //     of ringing like a bass note.
     {
         ChaosVoice::Params k;
-        // Reference is 110 Hz (A2); -12..-15 semis puts the body at ~46-55 Hz.
-        k.osc1Wave = pickWeighted ({0, 3}, {4, 2});
-        k.osc1Level = ranged (0.6f, 1.0f, 0.8f, 0.95f, chaos);
-        k.osc1Semi = ranged (-16.0f, -9.0f, -14.0f, -11.0f, chaos);
-        k.osc2Wave = 0; k.osc2Level = ranged (0.0f, 0.4f, 0.0f, 0.15f, chaos);
+        // Reference 110 Hz (A2). -14..-11 semis -> ~49-58 Hz fundamental.
+        k.osc1Wave = pickWeighted ({0, 3}, {5, 1}); // mostly pure sine for weight
+        k.osc1Level = ranged (0.75f, 1.0f, 0.9f, 1.0f, chaos);
+        k.osc1Semi = ranged (-15.0f, -10.0f, -14.0f, -11.0f, chaos);
+        k.osc2Wave = 0; k.osc2Level = ranged (0.0f, 0.3f, 0.0f, 0.1f, chaos);
         k.osc2Semi = -12.0f; k.osc2Detune = 0.0f;
-        k.noiseLevel = ranged (0.0f, 0.25f, 0.0f, 0.06f, chaos); // click
-        // A punchy "thump", not a "zap": a moderate drop over a short time.
-        k.pitchEnvAmt = ranged (10.0f, 30.0f, 14.0f, 22.0f, chaos);
-        k.pitchEnvDecay = rangedLog (0.02f, 0.18f, 0.04f, 0.09f, chaos);
+        // A real click transient (beater attack) so the kick cuts through.
+        k.noiseLevel = ranged (0.05f, 0.4f, 0.1f, 0.25f, chaos);
+        // The "oomph": a big, fast pitch drop. Starts ~2-4 octaves up and
+        // slams down in 25-70 ms. This downward sweep IS the thump.
+        k.pitchEnvAmt = ranged (24.0f, 48.0f, 30.0f, 42.0f, chaos);
+        k.pitchEnvDecay = rangedLog (0.015f, 0.09f, 0.025f, 0.06f, chaos);
+        // Keep it low-end focused: cutoff stays low so it's weight, not buzz.
         k.filterType = 0;
-        k.cutoff = rangedLog (80.0f, 3000.0f, 250.0f, 1000.0f, chaos);
-        k.res = ranged (0.0f, 0.5f, 0.1f, 0.25f, chaos);
-        k.filterEnvAmt = ranged (0.0f, 0.7f, 0.2f, 0.5f, chaos);
-        k.ampA = 0.001f; k.ampD = 0.3f; k.ampS = 0.0f; k.ampR = 0.12f;
-        k.fA = 0.001f; k.fD = 0.08f; k.fS = 0.0f; k.fR = 0.08f;
+        k.cutoff = rangedLog (120.0f, 900.0f, 200.0f, 500.0f, chaos);
+        k.res = ranged (0.0f, 0.3f, 0.05f, 0.15f, chaos);
+        k.filterEnvAmt = ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos);
+        // Tight by default: short decay so it thumps and gets out of the way.
+        k.ampA = 0.0008f;
+        k.ampD = ranged (0.08f, 0.5f, 0.12f, 0.28f, chaos);
+        k.ampS = 0.0f;
+        k.ampR = ranged (0.03f, 0.15f, 0.05f, 0.1f, chaos);
+        k.fA = 0.001f; k.fD = 0.06f; k.fS = 0.0f; k.fR = 0.06f;
+        // Kick sets its own decay (we just tuned it); don't let the shared
+        // tightness scaling stretch it back into a ringing tone.
+        const float savedD = k.ampD, savedR = k.ampR;
         applyVibe (k);
+        k.ampD = savedD; k.ampR = savedR;
+        // A touch of drive adds the harmonics that make a kick feel "big" on
+        // small speakers, even if the shared vibe didn't roll drive.
+        k.drive = juce::jmax (k.drive, ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos));
         pieces[Kick] = k;
     }
 
