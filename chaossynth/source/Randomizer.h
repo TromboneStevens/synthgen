@@ -50,6 +50,11 @@ private:
     void  setParam (juce::AudioProcessorValueTreeState& apvts,
                     const juce::String& id, float raw);
 
+    // Roll the shared tail effects (chorus/phaser/delay/reverb) with per-
+    // category base probabilities.
+    void  randomizeFx (juce::AudioProcessorValueTreeState& apvts, float chaos,
+                       float chorusP, float phaserP, float delayP, float reverbP);
+
     // --- per-category patch builders -------------------------------------
     void randomizeRandom (juce::AudioProcessorValueTreeState&, float chaos);
     void randomizeBass   (juce::AudioProcessorValueTreeState&, float chaos);

@@ -48,6 +48,13 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 5. Use the **FX** toggles to hear each effect in/out.
 6. Tweak any knob by hand; your edits stick until the next randomize.
 
+### Effects
+
+Five effects, each with an independent on/off toggle plus amount, chained
+**drive → chorus → phaser → delay → reverb**. The randomizer engages them with
+per-category odds (leads get lush chorus/delay/reverb; drums stay mostly dry).
+Delay also has Time and Feedback knobs.
+
 ### Kit mode (drum kit)
 
 Click **KIT MODE** to turn one ChaosSynth instance into a playable kick/snare/hat

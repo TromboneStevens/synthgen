@@ -81,7 +81,12 @@ private:
     // click plays a note on the audio thread safely.
     juce::MidiMessageCollector midiCollector;
 
-    // Processor-level effects.
+    // Processor-level effects, chained: chorus -> phaser -> delay -> reverb.
+    juce::dsp::Chorus<float> chorus;
+    juce::dsp::Phaser<float> phaser;
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>
+        delayLine { 192000 }; // up to ~2 s at 96 kHz
+    float delayFeedbackState[2] = { 0.0f, 0.0f };
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParams;
 

@@ -69,6 +69,22 @@ void Randomizer::setParam (juce::AudioProcessorValueTreeState& apvts,
     }
 }
 
+void Randomizer::randomizeFx (juce::AudioProcessorValueTreeState& apvts, float chaos,
+                              float chorusP, float phaserP, float delayP, float reverbP)
+{
+    using namespace chaos::params;
+    setParam (apvts, chorusOn, chaosChance (chorusP, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, chorusMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
+    setParam (apvts, phaserOn, chaosChance (phaserP, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, phaserMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
+    setParam (apvts, delayOn, chaosChance (delayP, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, delayMix, ranged (0.0f, 0.6f, 0.15f, 0.35f, chaos));
+    setParam (apvts, delayTime, rangedLog (0.05f, 1.0f, 0.15f, 0.5f, chaos));
+    setParam (apvts, delayFeedback, ranged (0.0f, 0.8f, 0.2f, 0.45f, chaos));
+    setParam (apvts, reverbOn, chaosChance (reverbP, chaos) ? 1.0f : 0.0f);
+    setParam (apvts, reverbMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
+}
+
 // ---------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------
@@ -242,8 +258,7 @@ void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, flo
 
     setParam (apvts, driveOn, chaosChance (0.3f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 1.0f, 0.15f, 0.5f, chaos));
-    setParam (apvts, reverbOn, chaosChance (0.4f, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 1.0f, 0.2f, 0.5f, chaos));
+    randomizeFx (apvts, chaos, 0.35f, 0.3f, 0.3f, 0.4f);
 }
 
 // ---------------------------------------------------------------------------
@@ -305,9 +320,8 @@ void Randomizer::randomizeBass (juce::AudioProcessorValueTreeState& apvts, float
 
     setParam (apvts, driveOn, chaosChance (0.45f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 0.8f, 0.15f, 0.45f, chaos));
-    // Bass usually stays dry.
-    setParam (apvts, reverbOn, chaosChance (0.1f, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos));
+    // Bass usually stays dry and mono-ish.
+    randomizeFx (apvts, chaos, 0.1f, 0.1f, 0.15f, 0.1f);
 }
 
 // ---------------------------------------------------------------------------
@@ -363,8 +377,8 @@ void Randomizer::randomizeLead (juce::AudioProcessorValueTreeState& apvts, float
 
     setParam (apvts, driveOn, chaosChance (0.4f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 0.9f, 0.1f, 0.4f, chaos));
-    setParam (apvts, reverbOn, chaosChance (0.6f, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 0.8f, 0.2f, 0.5f, chaos));
+    // Leads love space and movement.
+    randomizeFx (apvts, chaos, 0.5f, 0.35f, 0.5f, 0.6f);
 }
 
 // ---------------------------------------------------------------------------
@@ -419,9 +433,8 @@ void Randomizer::randomizePluck (juce::AudioProcessorValueTreeState& apvts, floa
 
     setParam (apvts, driveOn, chaosChance (0.3f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 0.8f, 0.1f, 0.4f, chaos));
-    // Plucks shine with some space.
-    setParam (apvts, reverbOn, chaosChance (0.55f, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 0.7f, 0.2f, 0.5f, chaos));
+    // Plucks shine with delay + reverb space.
+    randomizeFx (apvts, chaos, 0.35f, 0.25f, 0.55f, 0.55f);
 }
 
 // ---------------------------------------------------------------------------
@@ -507,6 +520,6 @@ void Randomizer::randomizeDrum (juce::AudioProcessorValueTreeState& apvts, float
 
     setParam (apvts, driveOn, chaosChance (0.5f, chaos) ? 1.0f : 0.0f);
     setParam (apvts, driveAmt, ranged (0.0f, 0.9f, 0.2f, 0.6f, chaos));
-    setParam (apvts, reverbOn, chaosChance (0.25f, chaos) ? 1.0f : 0.0f);
-    setParam (apvts, reverbMix, ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos));
+    // Drums mostly dry; a little reverb/delay occasionally, no chorus/phaser.
+    randomizeFx (apvts, chaos, 0.05f, 0.05f, 0.2f, 0.25f);
 }

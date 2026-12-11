@@ -64,6 +64,14 @@ APVTS::ParameterLayout chaos::params::createLayout()
 
     p.push_back (std::make_unique<juce::AudioParameterBool> (driveOn, "Drive On", false));
     p.push_back (std::make_unique<P> (driveAmt, "Drive", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (chorusOn, "Chorus On", false));
+    p.push_back (std::make_unique<P> (chorusMix, "Chorus", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (phaserOn, "Phaser On", false));
+    p.push_back (std::make_unique<P> (phaserMix, "Phaser", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (delayOn, "Delay On", false));
+    p.push_back (std::make_unique<P> (delayMix, "Delay", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<P> (delayTime, "Delay Time", logRange (0.02f, 1.5f), 0.3f));
+    p.push_back (std::make_unique<P> (delayFeedback, "Delay FB", Range (0.0f, 0.9f), 0.35f));
     p.push_back (std::make_unique<juce::AudioParameterBool> (reverbOn, "Reverb On", false));
     p.push_back (std::make_unique<P> (reverbMix, "Reverb", Range (0.0f, 1.0f), 0.0f));
 
@@ -98,6 +106,11 @@ void ChaosSynthProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
             v->prepare (spec);
 
+    chorus.prepare (spec);
+    phaser.prepare (spec);
+    delayLine.prepare (spec);
+    delayLine.reset();
+    delayFeedbackState[0] = delayFeedbackState[1] = 0.0f;
     reverb.prepare (spec);
 }
 
@@ -176,6 +189,61 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
 
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
+
+    auto p01 = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+    auto on  = [this] (const char* id) { return apvts.getRawParameterValue (id)->load() >= 0.5f; };
+
+    // --- Chorus ---
+    if (on (chaos::params::chorusOn))
+    {
+        const float mix = p01 (chaos::params::chorusMix);
+        chorus.setMix (mix);
+        chorus.setRate (0.8f);
+        chorus.setDepth (0.4f);
+        chorus.setCentreDelay (12.0f);
+        chorus.setFeedback (0.2f);
+        juce::dsp::AudioBlock<float> block (buffer);
+        juce::dsp::ProcessContextReplacing<float> ctx (block);
+        chorus.process (ctx);
+    }
+
+    // --- Phaser ---
+    if (on (chaos::params::phaserOn))
+    {
+        const float mix = p01 (chaos::params::phaserMix);
+        phaser.setMix (mix);
+        phaser.setRate (0.5f);
+        phaser.setDepth (0.6f);
+        phaser.setFeedback (0.4f);
+        phaser.setCentreFrequency (600.0f);
+        juce::dsp::AudioBlock<float> block (buffer);
+        juce::dsp::ProcessContextReplacing<float> ctx (block);
+        phaser.process (ctx);
+    }
+
+    // --- Delay (simple stereo feedback delay, hand-rolled for dry/wet mix) ---
+    if (on (chaos::params::delayOn))
+    {
+        const float mix = p01 (chaos::params::delayMix);
+        const float fb  = p01 (chaos::params::delayFeedback);
+        const float delaySamples = juce::jlimit (1.0f,
+            (float) delayLine.getMaximumDelayInSamples(),
+            p01 (chaos::params::delayTime) * (float) currentSampleRate);
+        delayLine.setDelay (delaySamples);
+
+        const int numCh = juce::jmin (2, buffer.getNumChannels());
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            auto* data = buffer.getWritePointer (ch);
+            for (int i = 0; i < buffer.getNumSamples(); ++i)
+            {
+                const float in = data[i];
+                const float delayed = delayLine.popSample (ch);
+                delayLine.pushSample (ch, in + delayed * fb);
+                data[i] = in * (1.0f - mix) + delayed * mix;
+            }
+        }
+    }
 
     // Reverb (skipped entirely when its toggle is off).
     const bool  revOn  = apvts.getRawParameterValue (chaos::params::reverbOn)->load() >= 0.5f;

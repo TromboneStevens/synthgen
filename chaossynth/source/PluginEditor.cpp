@@ -37,6 +37,11 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (pitchEnvAmt,  "Pitch Env");
     addKnob (pitchEnvDecay,"Pitch Drop");
     addKnob (driveAmt,     "Drive");
+    addKnob (chorusMix,    "Chorus");
+    addKnob (phaserMix,    "Phaser");
+    addKnob (delayMix,     "Delay");
+    addKnob (delayTime,    "Dly Time");
+    addKnob (delayFeedback,"Dly FB");
     addKnob (reverbMix,    "Reverb");
     addKnob (masterGain,   "Master");
 
@@ -64,6 +69,9 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addAndMakeVisible (fxLabel);
 
     addFxToggle (driveOn,  "Drive");
+    addFxToggle (chorusOn, "Chorus");
+    addFxToggle (phaserOn, "Phaser");
+    addFxToggle (delayOn,  "Delay");
     addFxToggle (reverbOn, "Reverb");
 
     // Category dice buttons.
@@ -100,7 +108,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addPad (chaos::kit::Hat,   "HAT");
     refreshKitUI();
 
-    setSize (820, 560);
+    setSize (860, 720);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;

@@ -68,6 +68,14 @@ namespace chaos::params
     // flip the effect back on to exactly the value the dice rolled.
     static constexpr auto driveOn       = "drive_on";       // bool
     static constexpr auto driveAmt      = "drive_amt";      // 0..1 waveshaper drive
+    static constexpr auto chorusOn      = "chorus_on";      // bool
+    static constexpr auto chorusMix     = "chorus_mix";     // 0..1
+    static constexpr auto phaserOn      = "phaser_on";      // bool
+    static constexpr auto phaserMix     = "phaser_mix";     // 0..1
+    static constexpr auto delayOn       = "delay_on";       // bool
+    static constexpr auto delayMix      = "delay_mix";      // 0..1
+    static constexpr auto delayTime     = "delay_time";     // seconds
+    static constexpr auto delayFeedback = "delay_feedback"; // 0..1
     static constexpr auto reverbOn      = "reverb_on";      // bool
     static constexpr auto reverbMix     = "reverb_mix";     // 0..1
 
