@@ -45,6 +45,21 @@ JUCE is fetched automatically (pinned to 9.0.7) — nothing to install by hand.
 5. Use the **FX** toggles to hear each effect in/out.
 6. Tweak any knob by hand; your edits stick until the next randomize.
 
+### Kit mode (drum kit)
+
+Click **KIT MODE** to turn one ChaosSynth instance into a playable kick/snare/hat
+drum kit. Hitting **RANDOMIZE** then rolls a whole *coherent* kit: all three
+pieces share one "vibe" (the same reverb/space, drive character, pitch centre,
+and tightness) so they mesh as a set instead of sounding like three unrelated
+noises.
+
+Play it two ways:
+- **MPC pads** on the right (**KICK / SNARE / HAT**) — click to audition each piece.
+- **MIDI**, using the General MIDI drum notes so standard drum clips just work:
+  **C1 = Kick, D1 = Snare, F#1 = Hat** (notes are routed to the nearest piece).
+
+Turn KIT MODE off to go back to the single-patch synth and its categories.
+
 ### Categories
 
 Each category constrains the same engine to a different musical range:

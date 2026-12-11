@@ -82,6 +82,7 @@ void ChaosSynthProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
     synth.setCurrentPlaybackSampleRate (sampleRate);
+    midiCollector.reset (sampleRate);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -154,10 +155,16 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         reverb.reset();
     }
 
+    // Merge any GUI pad hits into the incoming MIDI.
+    midiCollector.removeNextBlockOfMessages (midi, buffer.getNumSamples());
+
     const auto params = gatherParams();
     for (int i = 0; i < synth.getNumVoices(); ++i)
         if (auto* v = dynamic_cast<ChaosVoice*> (synth.getVoice (i)))
+        {
             v->setParams (params);
+            v->setKit (kitMode, kitMode ? kitPieces : nullptr);
+        }
 
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
@@ -185,7 +192,10 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 void ChaosSynthProcessor::randomizeNow()
 {
     const float c = apvts.getRawParameterValue (chaos::params::chaos)->load();
-    randomizer.randomize (apvts, currentCategory, c);
+    if (kitMode)
+        randomizer.randomizeKit (apvts, kitPieces, c);
+    else
+        randomizer.randomize (apvts, currentCategory, c);
     // Hard-cut any sounding voices so the previous patch's tail does not ring
     // over the new sound. The actual kill happens at the top of the next
     // processBlock (audio thread) to stay thread-safe.
@@ -196,6 +206,31 @@ void ChaosSynthProcessor::randomizeAs (Randomizer::Category category)
 {
     currentCategory = category;
     randomizeNow();
+}
+
+void ChaosSynthProcessor::setKitMode (bool on)
+{
+    kitMode = on;
+    if (on)
+        randomizer.randomizeKit (apvts, kitPieces, // roll a kit immediately
+            apvts.getRawParameterValue (chaos::params::chaos)->load());
+    panicRequested.store (true);
+}
+
+void ChaosSynthProcessor::triggerPiece (int piece)
+{
+    // Build a note-on now and a note-off shortly after, timestamped against the
+    // collector's clock, so a pad click plays the mapped drum piece.
+    const int note = chaos::kit::pieceNote (piece);
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+
+    auto on = juce::MidiMessage::noteOn (1, note, (juce::uint8) 110);
+    on.setTimeStamp (now);
+    midiCollector.addMessageToQueue (on);
+
+    auto off = juce::MidiMessage::noteOff (1, note);
+    off.setTimeStamp (now + 0.15); // 150 ms gate; drums are short anyway
+    midiCollector.addMessageToQueue (off);
 }
 
 juce::AudioProcessorEditor* ChaosSynthProcessor::createEditor()

@@ -54,6 +54,14 @@ public:
     void prepare (const juce::dsp::ProcessSpec& spec);
     void setParams (const Params& p) { params = p; }
 
+    /** Supply the 3-piece drum kit and enable kit mode. When enabled, the note
+        played selects which piece's params this voice uses. */
+    void setKit (bool enabled, const Params* kitPieces /* [NumPieces] or null */)
+    {
+        kitMode = enabled;
+        kit = kitPieces;
+    }
+
     /** Immediately silence this voice with no tail-off (used on randomize). */
     void hardReset();
 
@@ -72,6 +80,11 @@ private:
     double sampleRate = 44100.0;
 
     Params params;
+
+    // Kit mode: when enabled, startNote picks params[piece] from this array
+    // based on the note played, instead of the single global patch.
+    bool kitMode = false;
+    const Params* kit = nullptr;   // points to processor-owned [NumPieces] array
 
     // Two oscillator phases (0..1).
     float phase1 = 0.0f, phase2 = 0.0f;

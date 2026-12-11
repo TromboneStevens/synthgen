@@ -87,6 +87,107 @@ void Randomizer::randomize (juce::AudioProcessorValueTreeState& apvts,
 }
 
 // ---------------------------------------------------------------------------
+// Kit  --  roll a coherent kick/snare/hat set sharing one vibe.
+//
+// The trick to "meshing": roll a shared character ONCE (space, drive, tightness,
+// pitch centre), then build each piece from its own role (kick=low thump,
+// snare/hat=noise) while inheriting that shared character.
+// ---------------------------------------------------------------------------
+void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
+                               ChaosVoice::Params* pieces, float chaos)
+{
+    using namespace chaos::kit;
+
+    // --- Shared "vibe" rolled once, applied to every piece ----------------
+    const bool  vibeReverbOn = chaosChance (0.5f, chaos);
+    const float vibeReverb   = vibeReverbOn ? ranged (0.0f, 0.7f, 0.1f, 0.35f, chaos) : 0.0f;
+    const float vibeDrive    = chaosChance (0.5f, chaos)
+                                 ? ranged (0.0f, 0.9f, 0.15f, 0.5f, chaos) : 0.0f;
+    // Tightness 0..1: 0 = loose/boomy (longer decays), 1 = tight/snappy.
+    const float tightness    = ranged (0.0f, 1.0f, 0.4f, 0.8f, chaos);
+    // Pitch centre: shift the whole kit up/down together (keeps it "tuned").
+    const float pitchCentre  = std::round (ranged (-12.0f, 12.0f, -2.0f, 2.0f, chaos));
+    const float decayScale   = juce::jmap (tightness, 1.6f, 0.5f); // loose->long, tight->short
+
+    auto applyVibe = [&] (ChaosVoice::Params& p)
+    {
+        p.drive = vibeDrive;
+        p.ampD *= decayScale;
+        p.ampR *= decayScale;
+        p.osc1Semi += pitchCentre;
+        p.osc2Semi += pitchCentre;
+    };
+
+    // --- Kick: low sine/tri body + strong downward pitch drop -------------
+    {
+        ChaosVoice::Params k;
+        k.osc1Wave = pickWeighted ({0, 3}, {4, 2});
+        k.osc1Level = ranged (0.6f, 1.0f, 0.8f, 0.95f, chaos);
+        k.osc1Semi = (float) pickWeighted ({-36, -24, -24}, {1, 2, 2});
+        k.osc2Wave = 0; k.osc2Level = ranged (0.0f, 0.4f, 0.0f, 0.15f, chaos);
+        k.osc2Semi = -24.0f; k.osc2Detune = 0.0f;
+        k.noiseLevel = ranged (0.0f, 0.25f, 0.0f, 0.06f, chaos); // click
+        k.pitchEnvAmt = ranged (12.0f, 48.0f, 20.0f, 36.0f, chaos);
+        k.pitchEnvDecay = rangedLog (0.01f, 0.2f, 0.03f, 0.08f, chaos);
+        k.filterType = 0;
+        k.cutoff = rangedLog (80.0f, 3000.0f, 250.0f, 1000.0f, chaos);
+        k.res = ranged (0.0f, 0.5f, 0.1f, 0.25f, chaos);
+        k.filterEnvAmt = ranged (0.0f, 0.7f, 0.2f, 0.5f, chaos);
+        k.ampA = 0.001f; k.ampD = 0.3f; k.ampS = 0.0f; k.ampR = 0.12f;
+        k.fA = 0.001f; k.fD = 0.08f; k.fS = 0.0f; k.fR = 0.08f;
+        applyVibe (k);
+        pieces[Kick] = k;
+    }
+
+    // --- Snare: noise + a bit of tone, mid, medium-short ------------------
+    {
+        ChaosVoice::Params s;
+        s.osc1Wave = pickInt (0, 3);
+        s.osc1Level = ranged (0.0f, 0.4f, 0.1f, 0.25f, chaos);
+        s.osc1Semi = (float) pickWeighted ({-5, 0, 2}, {1, 2, 1});
+        s.osc2Level = 0.0f; s.osc2Semi = 0.0f; s.osc2Detune = 0.0f;
+        s.noiseLevel = ranged (0.4f, 1.0f, 0.6f, 0.85f, chaos); // the body
+        s.pitchEnvAmt = 0.0f; s.pitchEnvDecay = 0.05f;
+        s.filterType = pickWeighted ({1, 0}, {2, 1}); // band/low
+        s.cutoff = rangedLog (600.0f, 6000.0f, 1500.0f, 4000.0f, chaos);
+        s.res = ranged (0.0f, 0.6f, 0.15f, 0.4f, chaos);
+        s.filterEnvAmt = ranged (-0.3f, 0.6f, 0.0f, 0.3f, chaos);
+        s.ampA = 0.0005f; s.ampD = 0.18f; s.ampS = 0.0f; s.ampR = 0.1f;
+        s.fA = 0.0005f; s.fD = 0.1f; s.fS = 0.0f; s.fR = 0.08f;
+        applyVibe (s);
+        pieces[Snare] = s;
+    }
+
+    // --- Hat: bright filtered noise, very short ---------------------------
+    {
+        ChaosVoice::Params h;
+        h.osc1Level = 0.0f; h.osc2Level = 0.0f;
+        h.osc1Semi = 0.0f; h.osc2Semi = 0.0f; h.osc2Detune = 0.0f;
+        h.noiseLevel = ranged (0.5f, 1.0f, 0.7f, 0.95f, chaos);
+        h.pitchEnvAmt = 0.0f; h.pitchEnvDecay = 0.05f;
+        h.filterType = 2; // high-pass
+        h.cutoff = rangedLog (3000.0f, 14000.0f, 6000.0f, 11000.0f, chaos);
+        h.res = ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos);
+        h.filterEnvAmt = 0.0f;
+        h.ampA = 0.0003f; h.ampD = 0.06f; h.ampS = 0.0f; h.ampR = 0.04f;
+        h.fA = 0.0003f; h.fD = 0.04f; h.fS = 0.0f; h.fR = 0.03f;
+        applyVibe (h);
+        // Hats stay bright: do not let the pitch centre pull the cutoff logic,
+        // and keep them short regardless of tightness (undo decay scaling a bit).
+        h.ampD = juce::jlimit (0.02f, 0.2f, h.ampD);
+        pieces[Hat] = h;
+    }
+
+    // Shared reverb/master into the tree (processor-level, applied to whole kit).
+    setParam (apvts, chaos::params::reverbOn, vibeReverbOn ? 1.0f : 0.0f);
+    setParam (apvts, chaos::params::reverbMix, vibeReverb);
+    // A kit shares one drive character; mirror the Kick's into the global drive
+    // toggle so the on-screen Drive toggle reflects the kit.
+    setParam (apvts, chaos::params::driveOn, pieces[Kick].drive > 0.001f ? 1.0f : 0.0f);
+    setParam (apvts, chaos::params::driveAmt, pieces[Kick].drive);
+}
+
+// ---------------------------------------------------------------------------
 // Random  --  anything goes; the original flat profile.
 // ---------------------------------------------------------------------------
 void Randomizer::randomizeRandom (juce::AudioProcessorValueTreeState& apvts, float chaos)

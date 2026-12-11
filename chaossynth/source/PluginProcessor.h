@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "SynthVoice.h"
 #include "Randomizer.h"
+#include "Kit.h"
 
 /**
     ChaosSynth processor.
@@ -50,6 +51,14 @@ public:
     void randomizeAs (Randomizer::Category category);
     Randomizer::Category getCategory() const { return currentCategory; }
 
+    // Kit mode: one instance acts as a kick/snare/hat drum kit, all sharing a
+    // rolled "vibe". Randomizing while on rolls a fresh coherent kit.
+    void setKitMode (bool on);
+    bool isKitMode() const { return kitMode; }
+
+    // Trigger a drum piece from the GUI pads (injects a MIDI note).
+    void triggerPiece (int piece);
+
 private:
     ChaosVoice::Params gatherParams();         // read tree -> plain struct
 
@@ -59,9 +68,18 @@ private:
     Randomizer randomizer;
     Randomizer::Category currentCategory { Randomizer::Category::Random };
 
+    // Kit mode state. kitPieces holds one param set per drum piece, rolled to
+    // share a vibe. Voices read it when kitMode is on.
+    bool kitMode = false;
+    ChaosVoice::Params kitPieces[chaos::kit::NumPieces];
+
     // Set by randomize (message thread), consumed in processBlock (audio
     // thread) to hard-cut sounding voices so patches never overlap.
     std::atomic<bool> panicRequested { false };
+
+    // GUI pad hits are collected here and merged into the MIDI stream so a
+    // click plays a note on the audio thread safely.
+    juce::MidiMessageCollector midiCollector;
 
     // Processor-level effects.
     juce::dsp::Reverb reverb;

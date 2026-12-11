@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <random>
+#include "SynthVoice.h"
+#include "Kit.h"
 
 /**
     The chaos engine.
@@ -29,6 +31,13 @@ public:
     void setSeed (unsigned int seed) { rng.seed (seed); }
 
     static const char* categoryName (Category c);
+
+    /** Roll a coherent drum kit: fills pieces[Kick], [Snare], [Hat] with
+        param sets that share one "vibe" (same space/drive/tightness/pitch
+        centre) so they mesh as a set. Also writes the shared reverb into the
+        tree (reverb is a processor-level effect applied to the whole kit). */
+    void randomizeKit (juce::AudioProcessorValueTreeState& apvts,
+                       ChaosVoice::Params* pieces /* [NumPieces] */, float chaos);
 
 private:
     // --- sampling helpers -------------------------------------------------

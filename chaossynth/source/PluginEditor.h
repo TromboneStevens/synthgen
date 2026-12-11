@@ -60,5 +60,17 @@ private:
     juce::OwnedArray<CatButton> categoryButtons;
     juce::Label categoryLabel { {}, "DICE:" };
 
+    // Kit mode toggle + MPC-style pads.
+    juce::TextButton kitButton { "KIT MODE" };
+    void addPad (int piece, const juce::String& text);
+    void refreshKitUI();
+    struct Pad
+    {
+        juce::TextButton button;
+        int piece = 0;
+    };
+    juce::OwnedArray<Pad> pads;
+    juce::Label padsLabel { {}, "PADS" };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthEditor)
 };

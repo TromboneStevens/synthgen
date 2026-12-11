@@ -75,7 +75,28 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addCategoryButton (Randomizer::Category::Random, "Random");
     refreshCategoryHighlight();
 
-    setSize (720, 540);
+    // Kit mode toggle.
+    kitButton.setClickingTogglesState (true);
+    kitButton.onClick = [this]
+    {
+        processor.setKitMode (kitButton.getToggleState());
+        refreshKitUI();
+    };
+    kitButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0632d));
+    addAndMakeVisible (kitButton);
+
+    // MPC pads.
+    padsLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    padsLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
+    padsLabel.setJustificationType (juce::Justification::centred);
+    addAndMakeVisible (padsLabel);
+
+    addPad (chaos::kit::Kick,  "KICK");
+    addPad (chaos::kit::Snare, "SNARE");
+    addPad (chaos::kit::Hat,   "HAT");
+    refreshKitUI();
+
+    setSize (820, 560);
 }
 
 ChaosSynthEditor::~ChaosSynthEditor() = default;
@@ -137,6 +158,32 @@ void ChaosSynthEditor::refreshCategoryHighlight()
     }
 }
 
+void ChaosSynthEditor::addPad (int piece, const juce::String& text)
+{
+    auto* pad = new Pad();
+    pad->piece = piece;
+    pad->button.setButtonText (text);
+    pad->button.onClick = [this, piece] { processor.triggerPiece (piece); };
+    pad->button.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2a2a3a));
+    addAndMakeVisible (pad->button);
+    pads.add (pad);
+}
+
+void ChaosSynthEditor::refreshKitUI()
+{
+    const bool kit = processor.isKitMode();
+    kitButton.setToggleState (kit, juce::dontSendNotification);
+    // Pads only make sense (and only sound right) in kit mode.
+    for (auto* p : pads)
+    {
+        p->button.setEnabled (kit);
+        p->button.setAlpha (kit ? 1.0f : 0.4f);
+    }
+    // In kit mode the category dice is bypassed (RANDOMIZE rolls a kit), so dim it.
+    for (auto* c : categoryButtons)
+        c->button.setAlpha (kit ? 0.4f : 1.0f);
+}
+
 void ChaosSynthEditor::paint (juce::Graphics& g)
 {
     juce::ColourGradient grad (juce::Colour (0xff1b1030), 0, 0,
@@ -156,8 +203,9 @@ void ChaosSynthEditor::resized()
     // Top strip: title (left) + randomize + chaos (right).
     auto top = area.removeFromTop (48);
     top.removeFromLeft (170); // leave room for the painted title
-    randomizeButton.setBounds (top.removeFromLeft (150).reduced (6));
-    chaosLabel.setBounds (top.removeFromLeft (60));
+    randomizeButton.setBounds (top.removeFromLeft (140).reduced (6));
+    kitButton.setBounds (top.removeFromLeft (110).reduced (6));
+    chaosLabel.setBounds (top.removeFromLeft (55));
     chaosSlider.setBounds (top.reduced (6));
 
     // Category dice row.
@@ -174,7 +222,14 @@ void ChaosSynthEditor::resized()
     for (auto* t : fxToggles)
         t->button.setBounds (fxStrip.removeFromLeft (110).reduced (2));
 
-    // Knob grid.
+    // Right-side MPC pad column.
+    auto padCol = area.removeFromRight (150);
+    padsLabel.setBounds (padCol.removeFromTop (22));
+    const int padH = juce::jmin (90, padCol.getHeight() / 3);
+    for (auto* p : pads)
+        p->button.setBounds (padCol.removeFromTop (padH).reduced (8));
+
+    // Knob grid (fills the remaining area to the left of the pads).
     const int cols = 6;
     const int cellW = area.getWidth() / cols;
     const int cellH = 96;

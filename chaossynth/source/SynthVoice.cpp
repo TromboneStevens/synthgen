@@ -1,4 +1,5 @@
 #include "SynthVoice.h"
+#include "Kit.h"
 
 ChaosVoice::ChaosVoice() = default;
 
@@ -15,6 +16,10 @@ void ChaosVoice::prepare (const juce::dsp::ProcessSpec& spec)
 void ChaosVoice::startNote (int midiNote, float velocity,
                             juce::SynthesiserSound*, int)
 {
+    // In kit mode, the note selects which drum piece this voice becomes.
+    if (kitMode && kit != nullptr)
+        params = kit[chaos::kit::noteToPiece (midiNote)];
+
     midiNoteHz = (float) juce::MidiMessage::getMidiNoteInHertz (midiNote);
     level = juce::jmax (0.1f, velocity);
 
