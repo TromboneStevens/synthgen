@@ -119,9 +119,11 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     padsLabel.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (padsLabel);
 
-    addPad (chaos::kit::Kick,  "KICK");
-    addPad (chaos::kit::Snare, "SNARE");
-    addPad (chaos::kit::Hat,   "HAT");
+    addPad (chaos::kit::Kick,      "KICK");
+    addPad (chaos::kit::Snare,     "SNARE");
+    addPad (chaos::kit::ClosedHat, "C.HAT");
+    addPad (chaos::kit::OpenHat,   "O.HAT");
+    addPad (chaos::kit::Clap,      "CLAP");
     refreshKitUI();
 
     // Mod matrix section.
@@ -208,6 +210,19 @@ void ChaosSynthEditor::addPad (int piece, const juce::String& text)
     pad->button.onClick = [this, piece] { processor.triggerPiece (piece); };
     pad->button.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2a2a3a));
     addAndMakeVisible (pad->button);
+
+    // Lock toggle: keeps this piece's sound through a reroll.
+    pad->lock.setButtonText ("Lock");
+    pad->lock.setClickingTogglesState (true);
+    pad->lock.setToggleState (processor.isPieceLocked (piece), juce::dontSendNotification);
+    pad->lock.onClick = [this, piece, pad]
+    {
+        processor.setPieceLocked (piece, pad->lock.getToggleState());
+        refreshKitUI();
+    };
+    pad->lock.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0632d));
+    addAndMakeVisible (pad->lock);
+
     pads.add (pad);
 }
 
@@ -220,6 +235,8 @@ void ChaosSynthEditor::refreshKitUI()
     {
         p->button.setEnabled (kit);
         p->button.setAlpha (kit ? 1.0f : 0.4f);
+        p->lock.setEnabled (kit);
+        p->lock.setAlpha (kit ? 1.0f : 0.4f);
     }
     // In kit mode the category dice is bypassed (RANDOMIZE rolls a kit), so dim it.
     for (auto* c : categoryButtons)
@@ -335,12 +352,16 @@ void ChaosSynthEditor::resized()
         row->depth.setBounds (r.removeFromLeft (70).reduced (2));
     }
 
-    // Right-side MPC pad column.
-    auto padCol = area.removeFromRight (150);
+    // Right-side MPC pad column: each row is [big pad][Lock].
+    auto padCol = area.removeFromRight (190);
     padsLabel.setBounds (padCol.removeFromTop (22));
-    const int padH = juce::jmin (90, padCol.getHeight() / 3);
+    const int padH = juce::jlimit (48, 80, padCol.getHeight() / (int) pads.size());
     for (auto* p : pads)
-        p->button.setBounds (padCol.removeFromTop (padH).reduced (8));
+    {
+        auto row = padCol.removeFromTop (padH).reduced (6, 4);
+        p->lock.setBounds (row.removeFromRight (46).reduced (2));
+        p->button.setBounds (row.reduced (2));
+    }
 
     // Knob grid (fills the remaining area to the left of the pads).
     const int cols = 6;

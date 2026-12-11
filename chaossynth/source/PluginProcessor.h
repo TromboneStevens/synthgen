@@ -63,6 +63,10 @@ public:
     // Trigger a drum piece from the GUI pads (injects a MIDI note).
     void triggerPiece (int piece);
 
+    // Per-piece lock: a locked piece keeps its sound when the kit is rerolled.
+    void setPieceLocked (int piece, bool locked);
+    bool isPieceLocked (int piece) const;
+
 private:
     ChaosVoice::Params gatherParams();         // read tree -> plain struct
 
@@ -73,9 +77,11 @@ private:
     Randomizer::Category currentCategory { Randomizer::Category::Random };
 
     // Kit mode state. kitPieces holds one param set per drum piece, rolled to
-    // share a vibe. Voices read it when kitMode is on.
+    // share a vibe. Voices read it when kitMode is on. lockedPieces keeps a
+    // loved piece's sound through a reroll.
     bool kitMode = false;
     ChaosVoice::Params kitPieces[chaos::kit::NumPieces];
+    bool lockedPieces[chaos::kit::NumPieces] = { false };
 
     // Set by randomize (message thread), consumed in processBlock (audio
     // thread) to hard-cut sounding voices so patches never overlap.

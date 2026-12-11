@@ -92,10 +92,16 @@ pieces share one "vibe" (the same reverb/space, drive character, pitch centre,
 and tightness) so they mesh as a set instead of sounding like three unrelated
 noises.
 
+The kit has five pieces: **Kick, Snare, Closed Hat, Open Hat, Clap**. The closed
+hat chokes the open hat (a closed hit cuts the open one's ring, like a real
+hi-hat pedal).
+
 Play it two ways:
-- **MPC pads** on the right (**KICK / SNARE / HAT**) — click to audition each piece.
-- **MIDI / piano roll**, using mid-keyboard notes for easy drawing and playing:
-  **C4 = Kick, D4 = Snare, E4 = Hat** (nearby keys route to the nearest piece).
+- **MPC pads** on the right — click to audition each piece. Each pad has a
+  **Lock**: lock a piece you love and future rerolls keep it while rerolling the
+  rest (the shared vibe stays put).
+- **MIDI / piano roll**, on white keys **C4..G4**: Kick C4, Snare D4,
+  Closed Hat E4, Open Hat F4, Clap G4. Only those keys sound in kit mode.
 
 Turn KIT MODE off to go back to the single-patch synth and its categories.
 

@@ -186,9 +186,11 @@ void Randomizer::randomize (juce::AudioProcessorValueTreeState& apvts,
 // snare/hat=noise) while inheriting that shared character.
 // ---------------------------------------------------------------------------
 void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
-                               ChaosVoice::Params* pieces, float chaos)
+                               ChaosVoice::Params* pieces, const bool* locked, float chaos)
 {
     using namespace chaos::kit;
+
+    auto isLocked = [locked] (int p) { return locked != nullptr && locked[p]; };
 
     // --- Shared "vibe" rolled once, applied to every piece ----------------
     const bool  vibeReverbOn = chaosChance (0.5f, chaos);
@@ -214,6 +216,7 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
     // --- Kick: deep THUMP. A low sine body (~45-60 Hz), a punchy click, and a
     //     fast, dramatic downward pitch drop. Kept tight so it thumps instead
     //     of ringing like a bass note.
+    if (! isLocked (Kick))
     {
         ChaosVoice::Params k;
         // Reference 110 Hz (A2). -14..-11 semis -> ~49-58 Hz fundamental.
@@ -261,6 +264,7 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
     }
 
     // --- Snare: noise + a bit of tone, mid, medium-short ------------------
+    if (! isLocked (Snare))
     {
         ChaosVoice::Params s;
         s.osc1Wave = pickInt (0, 3);
@@ -280,24 +284,69 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         pieces[Snare] = s;
     }
 
-    // --- Hat: bright filtered noise, very short ---------------------------
+    // --- Hats: bright high-passed noise. Closed = very short, Open = long
+    //     ringing tail. They share a tone (same cutoff family) so they sound
+    //     like one hi-hat; the closed hat chokes the open one when played.
     {
-        ChaosVoice::Params h;
-        h.osc1Level = 0.0f; h.osc2Level = 0.0f;
-        h.osc1Semi = 0.0f; h.osc2Semi = 0.0f; h.osc2Detune = 0.0f;
-        h.noiseLevel = ranged (0.5f, 1.0f, 0.7f, 0.95f, chaos);
-        h.pitchEnvAmt = 0.0f; h.pitchEnvDecay = 0.05f;
-        h.filterType = 2; // high-pass
-        h.cutoff = rangedLog (3000.0f, 14000.0f, 6000.0f, 11000.0f, chaos);
-        h.res = ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos);
-        h.filterEnvAmt = 0.0f;
-        h.ampA = 0.0003f; h.ampD = 0.06f; h.ampS = 0.0f; h.ampR = 0.04f;
-        h.fA = 0.0003f; h.fD = 0.04f; h.fS = 0.0f; h.fR = 0.03f;
-        applyVibe (h);
-        // Hats stay bright: do not let the pitch centre pull the cutoff logic,
-        // and keep them short regardless of tightness (undo decay scaling a bit).
-        h.ampD = juce::jlimit (0.02f, 0.2f, h.ampD);
-        pieces[Hat] = h;
+        const float hatCutoff = rangedLog (3000.0f, 14000.0f, 6000.0f, 11000.0f, chaos);
+        const float hatRes    = ranged (0.0f, 0.5f, 0.1f, 0.3f, chaos);
+
+        auto buildHat = [&] (bool open)
+        {
+            ChaosVoice::Params h;
+            h.osc1Level = 0.0f; h.osc2Level = 0.0f;
+            h.osc1Semi = 0.0f; h.osc2Semi = 0.0f; h.osc2Detune = 0.0f;
+            h.noiseLevel = ranged (0.5f, 1.0f, 0.7f, 0.95f, chaos);
+            h.pitchEnvAmt = 0.0f; h.pitchEnvDecay = 0.05f;
+            h.filterType = 2; // high-pass
+            h.cutoff = hatCutoff;
+            h.res = hatRes;
+            h.filterEnvAmt = 0.0f;
+            h.ampA = 0.0003f; h.ampS = 0.0f;
+            if (open)
+            {
+                // Open hat: longer ringing decay.
+                h.ampD = ranged (0.15f, 0.8f, 0.25f, 0.55f, chaos);
+                h.ampR = ranged (0.1f, 0.5f, 0.15f, 0.35f, chaos);
+            }
+            else
+            {
+                // Closed hat: tight tick.
+                h.ampD = ranged (0.02f, 0.12f, 0.03f, 0.08f, chaos);
+                h.ampR = ranged (0.01f, 0.08f, 0.02f, 0.05f, chaos);
+            }
+            h.fA = 0.0003f; h.fD = 0.04f; h.fS = 0.0f; h.fR = 0.03f;
+            // Keep hats bright/short: only drive from the shared vibe, no pitch
+            // shift (applyVibe would move osc semis but hats have no osc).
+            h.drive = vibeDrive;
+            return h;
+        };
+
+        if (! isLocked (ClosedHat)) pieces[ClosedHat] = buildHat (false);
+        if (! isLocked (OpenHat))   pieces[OpenHat]   = buildHat (true);
+    }
+
+    // --- Clap: a burst of band-passed noise with a fast decay. Real claps are
+    //     several quick noise hits; we approximate with a bright noise burst
+    //     and a snappy envelope, which reads convincingly as a clap/snap.
+    if (! isLocked (Clap))
+    {
+        ChaosVoice::Params c;
+        c.osc1Level = 0.0f; c.osc2Level = 0.0f;
+        c.osc1Semi = 0.0f; c.osc2Semi = 0.0f; c.osc2Detune = 0.0f;
+        c.noiseLevel = ranged (0.6f, 1.0f, 0.8f, 1.0f, chaos);
+        c.pitchEnvAmt = 0.0f; c.pitchEnvDecay = 0.05f;
+        c.filterType = 1; // band-pass -> the characteristic clap "crack"
+        c.cutoff = rangedLog (1200.0f, 5000.0f, 1800.0f, 3500.0f, chaos);
+        c.res = ranged (0.2f, 0.7f, 0.3f, 0.5f, chaos);
+        c.filterEnvAmt = 0.0f;
+        c.ampA = 0.0005f;
+        c.ampD = ranged (0.08f, 0.3f, 0.1f, 0.2f, chaos);
+        c.ampS = 0.0f;
+        c.ampR = ranged (0.03f, 0.15f, 0.05f, 0.1f, chaos);
+        c.fA = 0.0005f; c.fD = 0.08f; c.fS = 0.0f; c.fR = 0.06f;
+        c.drive = vibeDrive;
+        pieces[Clap] = c;
     }
 
     // Shared reverb/master into the tree (processor-level, applied to whole kit).

@@ -37,12 +37,13 @@ public:
 
     static const char* categoryName (Category c);
 
-    /** Roll a coherent drum kit: fills pieces[Kick], [Snare], [Hat] with
-        param sets that share one "vibe" (same space/drive/tightness/pitch
-        centre) so they mesh as a set. Also writes the shared reverb into the
-        tree (reverb is a processor-level effect applied to the whole kit). */
+    /** Roll a coherent drum kit: fills each piece with a param set that shares
+        one "vibe" (same space/drive/tightness/pitch centre) so they mesh as a
+        set. Pieces whose locked[] flag is true are left untouched, so a loved
+        piece survives a reroll. Also writes the shared reverb into the tree. */
     void randomizeKit (juce::AudioProcessorValueTreeState& apvts,
-                       ChaosVoice::Params* pieces /* [NumPieces] */, float chaos);
+                       ChaosVoice::Params* pieces /* [NumPieces] */,
+                       const bool* locked /* [NumPieces] or null */, float chaos);
 
 private:
     // --- sampling helpers -------------------------------------------------

@@ -68,7 +68,8 @@ private:
     void refreshKitUI();
     struct Pad
     {
-        juce::TextButton button;
+        juce::TextButton button;   // plays the piece
+        juce::TextButton lock;     // locks the piece through rerolls
         int piece = 0;
     };
     juce::OwnedArray<Pad> pads;

@@ -290,6 +290,30 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             v->setKit (kitMode, kitMode ? kitPieces : nullptr);
         }
 
+    // Hi-hat choke: a closed-hat hit cuts any ringing open-hat voice, like a
+    // real hi-hat pedal. If this block contains a closed-hat note-on, stop
+    // voices currently playing the open-hat note.
+    if (kitMode)
+    {
+        bool closedHatHit = false;
+        for (const auto meta : midi)
+            if (meta.getMessage().isNoteOn()
+                && meta.getMessage().getNoteNumber() == chaos::kit::pieceNote (chaos::kit::ClosedHat))
+                closedHatHit = true;
+
+        if (closedHatHit)
+        {
+            const int openNote = chaos::kit::pieceNote (chaos::kit::OpenHat);
+            for (int i = 0; i < synth.getNumVoices(); ++i)
+            {
+                auto* v = synth.getVoice (i);
+                if (v->getCurrentlyPlayingNote() == openNote)
+                    if (auto* cv = dynamic_cast<ChaosVoice*> (v))
+                        cv->hardReset();
+            }
+        }
+    }
+
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
     auto p01 = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
@@ -372,7 +396,7 @@ void ChaosSynthProcessor::randomizeNow()
 {
     const float c = apvts.getRawParameterValue (chaos::params::chaos)->load();
     if (kitMode)
-        randomizer.randomizeKit (apvts, kitPieces, c);
+        randomizer.randomizeKit (apvts, kitPieces, lockedPieces, c);
     else
         randomizer.randomize (apvts, currentCategory, c);
     // Hard-cut any sounding voices so the previous patch's tail does not ring
@@ -401,9 +425,20 @@ void ChaosSynthProcessor::setKitMode (bool on)
 {
     kitMode = on;
     if (on)
-        randomizer.randomizeKit (apvts, kitPieces, // roll a kit immediately
+        randomizer.randomizeKit (apvts, kitPieces, lockedPieces, // roll a kit now
             apvts.getRawParameterValue (chaos::params::chaos)->load());
     panicRequested.store (true);
+}
+
+void ChaosSynthProcessor::setPieceLocked (int piece, bool locked)
+{
+    if (piece >= 0 && piece < chaos::kit::NumPieces)
+        lockedPieces[piece] = locked;
+}
+
+bool ChaosSynthProcessor::isPieceLocked (int piece) const
+{
+    return piece >= 0 && piece < chaos::kit::NumPieces && lockedPieces[piece];
 }
 
 void ChaosSynthProcessor::triggerPiece (int piece)
