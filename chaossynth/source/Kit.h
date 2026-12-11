@@ -14,9 +14,10 @@
 */
 namespace chaos::kit
 {
-    enum Piece { Kick = 0, Snare = 1, ClosedHat = 2, OpenHat = 3, Clap = 4, NumPieces = 5 };
+    enum Piece { Kick = 0, Snare = 1, ClosedHat = 2, OpenHat = 3, Clap = 4,
+                 Candy = 5, NumPieces = 6 };
 
-    // Trigger notes: C4..G4 (white keys), mid-keyboard for ergonomics. The note
+    // Trigger notes: C4..A4 (white keys), mid-keyboard for ergonomics. The note
     // only SELECTS the piece (pitch is fixed per piece).
     inline int pieceNote (int piece)
     {
@@ -27,6 +28,7 @@ namespace chaos::kit
             case ClosedHat: return 64; // E4
             case OpenHat:   return 65; // F4
             case Clap:      return 67; // G4
+            case Candy:     return 69; // A4 (ear candy: random texture/fx)
             default:        return 60;
         }
     }
@@ -40,6 +42,7 @@ namespace chaos::kit
             case ClosedHat: return "C.Hat";
             case OpenHat:   return "O.Hat";
             case Clap:      return "Clap";
+            case Candy:     return "Candy";
             default:        return "?";
         }
     }

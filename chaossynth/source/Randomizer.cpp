@@ -349,6 +349,64 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
         pieces[Clap] = c;
     }
 
+    // --- Ear candy: a random texture/FX sound each roll -- drip, crackle,
+    //     riser, or zap. Adds the little ornamental sounds that give a beat
+    //     character and life.
+    if (! isLocked (Candy))
+    {
+        ChaosVoice::Params e;
+        e.osc2Level = 0.0f; e.osc2Semi = 0.0f; e.osc2Detune = 0.0f;
+        e.ampS = 0.0f;
+        const int kind = pickInt (0, 3);
+        switch (kind)
+        {
+            case 0: // Drip: a quick upward pitch blip through a resonant filter.
+                e.osc1Wave = 0; e.osc1Level = 0.8f;
+                e.osc1Semi = ranged (0.0f, 24.0f, 7.0f, 16.0f, chaos);
+                e.noiseLevel = 0.0f; e.noiseType = 0;
+                e.pitchEnvAmt = ranged (12.0f, 36.0f, 18.0f, 30.0f, chaos); // rises? it's a drop; invert feel via short
+                e.pitchEnvDecay = rangedLog (0.02f, 0.12f, 0.03f, 0.07f, chaos);
+                e.filterType = 1; e.cutoff = rangedLog (800.0f, 6000.0f, 1500.0f, 4000.0f, chaos);
+                e.res = ranged (0.4f, 0.95f, 0.6f, 0.85f, chaos); // resonant 'plink'
+                e.ampA = 0.001f; e.ampD = ranged (0.05f, 0.3f, 0.08f, 0.18f, chaos); e.ampR = 0.1f;
+                break;
+            case 1: // Crackle: dusty vinyl-ish texture burst.
+                e.osc1Level = 0.0f;
+                e.noiseLevel = ranged (0.4f, 1.0f, 0.6f, 0.9f, chaos);
+                e.noiseType = 2; // crackle/dust
+                e.pitchEnvAmt = 0.0f;
+                e.filterType = 2; e.cutoff = rangedLog (1000.0f, 9000.0f, 2500.0f, 6000.0f, chaos);
+                e.res = ranged (0.0f, 0.4f, 0.1f, 0.3f, chaos);
+                e.ampA = 0.001f; e.ampD = ranged (0.1f, 0.6f, 0.2f, 0.45f, chaos); e.ampR = 0.2f;
+                break;
+            case 2: // Riser: a slow upward sweep (filter opening over time).
+                e.osc1Wave = 1; e.osc1Level = 0.3f;
+                e.osc1Semi = ranged (-12.0f, 12.0f, -5.0f, 5.0f, chaos);
+                e.noiseLevel = ranged (0.3f, 0.8f, 0.4f, 0.6f, chaos); e.noiseType = 1; // pink
+                e.pitchEnvAmt = 0.0f;
+                e.filterType = 0; e.cutoff = rangedLog (200.0f, 2000.0f, 400.0f, 1000.0f, chaos);
+                e.res = ranged (0.2f, 0.7f, 0.3f, 0.5f, chaos);
+                e.filterEnvAmt = ranged (0.6f, 1.0f, 0.8f, 1.0f, chaos); // big upward sweep
+                e.ampA = ranged (0.1f, 0.6f, 0.2f, 0.4f, chaos); // slow swell
+                e.ampD = 0.4f; e.ampS = 0.3f; e.ampR = 0.3f;
+                e.fA = ranged (0.2f, 1.0f, 0.3f, 0.6f, chaos); e.fD = 0.5f; e.fS = 0.5f; e.fR = 0.3f;
+                break;
+            default: // Zap: a short metallic FM blip.
+                e.osc1Wave = 0; e.osc1Level = 0.7f;
+                e.osc1Semi = ranged (0.0f, 24.0f, 5.0f, 15.0f, chaos);
+                e.fmAmount = ranged (0.3f, 1.0f, 0.5f, 0.9f, chaos); // metallic
+                e.osc2Level = 0.6f; e.osc2Semi = ranged (5.0f, 24.0f, 10.0f, 19.0f, chaos);
+                e.noiseLevel = 0.0f;
+                e.pitchEnvAmt = ranged (12.0f, 48.0f, 24.0f, 40.0f, chaos);
+                e.pitchEnvDecay = rangedLog (0.01f, 0.1f, 0.02f, 0.06f, chaos);
+                e.filterType = 2; e.cutoff = rangedLog (1000.0f, 10000.0f, 3000.0f, 7000.0f, chaos);
+                e.ampA = 0.001f; e.ampD = ranged (0.05f, 0.3f, 0.08f, 0.2f, chaos); e.ampR = 0.1f;
+                break;
+        }
+        e.drive = vibeDrive;
+        pieces[Candy] = e;
+    }
+
     // Shared reverb/master into the tree (processor-level, applied to whole kit).
     setParam (apvts, chaos::params::reverbOn, vibeReverbOn ? 1.0f : 0.0f);
     setParam (apvts, chaos::params::reverbMix, vibeReverb);

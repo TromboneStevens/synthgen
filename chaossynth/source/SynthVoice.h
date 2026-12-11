@@ -39,7 +39,8 @@ public:
         float lfoRate = 2.0f, lfoToCutoff = 0.0f, lfoToPitch = 0.0f;
         float drive = 0.0f;
 
-        float noiseLevel = 0.0f;          // white-noise osc level (snares/hats)
+        float noiseLevel = 0.0f;          // noise source level (snares/hats/texture)
+        int   noiseType = 0;              // 0 white, 1 pink (dusty), 2 crackle/dust
         float pitchEnvAmt = 0.0f;         // semitones added at note start
         float pitchEnvDecay = 0.08f;      // seconds for the pitch drop
 
@@ -138,7 +139,11 @@ private:
     juce::ADSR::Parameters ampEnvParams, filterEnvParams;
 
     juce::dsp::StateVariableTPTFilter<float> filterL, filterR; // stereo (unison width)
-    juce::Random noise;              // white-noise source
+    juce::Random noise;              // random source
+
+    // Pink-noise filter state (Paul Kellet approximation) for 'dusty' noise.
+    float pink0 = 0.0f, pink1 = 0.0f, pink2 = 0.0f;
+    float nextNoise();               // returns a sample of the selected noise type
 
     bool active = false;
 };

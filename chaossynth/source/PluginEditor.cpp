@@ -40,6 +40,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addKnob (fmAmount,     "FM",        M);
     addKnob (glideTime,    "Glide");
     addKnob (noiseLevel,   "Noise");
+    addKnob (noiseType,    "Noise Typ");
     addKnob (pitchEnvAmt,  "Pitch Env");
     addKnob (pitchEnvDecay,"Pitch Drop");
     addKnob (driveAmt,     "Drive",     M);
@@ -126,6 +127,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     addPad (chaos::kit::ClosedHat, "C.HAT");
     addPad (chaos::kit::OpenHat,   "O.HAT");
     addPad (chaos::kit::Clap,      "CLAP");
+    addPad (chaos::kit::Candy,     "CANDY");
     refreshKitUI();
 
     // Mod matrix section.

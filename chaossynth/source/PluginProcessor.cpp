@@ -87,6 +87,8 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (glideTime, "Glide", logRange (0.001f, 1.0f), 0.001f));
 
     p.push_back (std::make_unique<P> (noiseLevel, "Noise", Range (0.0f, 1.0f), 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterChoice> (noiseType, "Noise Type",
+                     juce::StringArray { "White", "Pink", "Crackle" }, 0));
     p.push_back (std::make_unique<P> (pitchEnvAmt, "Pitch Env", Range (0.0f, 48.0f), 0.0f));
     p.push_back (std::make_unique<P> (pitchEnvDecay, "Pitch Drop", logRange (0.005f, 1.0f), 0.08f));
 
@@ -187,6 +189,7 @@ ChaosVoice::Params ChaosSynthProcessor::gatherParams()
         p.mods[i].depth =       getId (juce::String::formatted (chaos::params::modDepthFmt, i + 1));
     }
     p.noiseLevel = get (noiseLevel);
+    p.noiseType = (int) get (noiseType);
     p.pitchEnvAmt = get (pitchEnvAmt);
     p.pitchEnvDecay = get (pitchEnvDecay);
     p.unisonVoices = (int) get (unisonVoices);

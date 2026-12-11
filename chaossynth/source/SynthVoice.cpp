@@ -107,6 +107,29 @@ void ChaosVoice::hardReset()
     clearCurrentNote();
 }
 
+float ChaosVoice::nextNoise()
+{
+    const float w = noise.nextFloat() * 2.0f - 1.0f; // white, -1..1
+    switch (params.noiseType)
+    {
+        case 1: // pink ('dusty', softer) -- Paul Kellet 3-pole approximation
+        {
+            pink0 = 0.99765f * pink0 + w * 0.0990460f;
+            pink1 = 0.96300f * pink1 + w * 0.2965164f;
+            pink2 = 0.57000f * pink2 + w * 1.0526913f;
+            return (pink0 + pink1 + pink2 + w * 0.1848f) * 0.25f;
+        }
+        case 2: // crackle / dust -- sparse random impulses (vinyl-ish texture)
+        {
+            // Density scales with level elsewhere; here, mostly silence with
+            // occasional spikes.
+            return (noise.nextFloat() < 0.02f) ? w : 0.0f;
+        }
+        default: // white
+            return w;
+    }
+}
+
 float ChaosVoice::waveSample (int waveType, float phase, float dt) const
 {
     // phase in [0,1), dt = phase increment per sample. Saw/square use PolyBLEP
@@ -289,10 +312,10 @@ void ChaosVoice::renderNextBlock (juce::AudioBuffer<float>& output,
         leftOsc *= uNorm;
         rightOsc *= uNorm;
 
-        // Noise (mono, centred).
+        // Noise source (white / pink / crackle), mono, centred.
         if (params.noiseLevel > 0.0001f)
         {
-            const float n = (noise.nextFloat() * 2.0f - 1.0f) * params.noiseLevel;
+            const float n = nextNoise() * params.noiseLevel;
             leftOsc += n; rightOsc += n;
         }
 

@@ -99,7 +99,8 @@ namespace chaos::params
     static constexpr auto  modDepthFmt  = "mod%d_depth";    // -1..1
 
     // Noise + pitch envelope (the two ingredients that make real percussion) -
-    static constexpr auto noiseLevel    = "noise_level";    // 0..1 white-noise osc
+    static constexpr auto noiseLevel    = "noise_level";    // 0..1 noise source
+    static constexpr auto noiseType     = "noise_type";     // choice: White/Pink/Crackle
     static constexpr auto pitchEnvAmt   = "pitch_env_amt";  // semitones added at note start, decays to 0
     static constexpr auto pitchEnvDecay = "pitch_env_decay";// seconds (the kick "drop" time)
 

@@ -92,16 +92,24 @@ pieces share one "vibe" (the same reverb/space, drive character, pitch centre,
 and tightness) so they mesh as a set instead of sounding like three unrelated
 noises.
 
-The kit has five pieces: **Kick, Snare, Closed Hat, Open Hat, Clap**. The closed
-hat chokes the open hat (a closed hit cuts the open one's ring, like a real
-hi-hat pedal).
+The kit has six pieces: **Kick, Snare, Closed Hat, Open Hat, Clap, Candy**. The
+closed hat chokes the open hat (a closed hit cuts the open one's ring, like a
+real hi-hat pedal). **Candy** is an ear-candy slot: each kit roll makes it a
+random texture/FX sound — a resonant drip, a dusty crackle, a riser, or a
+metallic zap — the little ornaments that give a beat life.
 
 Play it two ways:
 - **MPC pads** on the right — click to audition each piece. Each pad has a
   **Lock**: lock a piece you love and future rerolls keep it while rerolling the
   rest (the shared vibe stays put).
-- **MIDI / piano roll**, on white keys **C4..G4**: Kick C4, Snare D4,
-  Closed Hat E4, Open Hat F4, Clap G4. Only those keys sound in kit mode.
+- **MIDI / piano roll**, on white keys **C4..A4**: Kick C4, Snare D4,
+  Closed Hat E4, Open Hat F4, Clap G4, Candy A4. Only those keys sound in kit mode.
+
+### Noise sources
+
+The noise source has three colors, selectable (Advanced tab) or set by the
+randomizer: **White** (bright, hats/snares), **Pink** (softer, dusty), and
+**Crackle** (sparse vinyl-ish dust impulses for texture).
 
 Turn KIT MODE off to go back to the single-patch synth and its categories.
 
