@@ -51,38 +51,59 @@ cmake --build build --config Release --target ChaosSynth_VST3
 
 ## Step 4 — Install the plugin for FL Studio
 
-Copy the whole `ChaosSynth.vst3` folder to the standard VST3 location:
+**The build installs it for you automatically.** `CMakeLists.txt` is set to copy
+the built `ChaosSynth.vst3` into a per-user VST3 folder after every build:
 
 ```
-C:\Program Files\Common Files\VST3\
+C:\Users\<you>\AppData\Local\Programs\Common\VST3\
 ```
 
-(Copy the `.vst3` item as-is — on Windows a VST3 is actually a folder bundle.)
+This folder needs no Administrator rights, so the build never hits a
+"Permission denied" error (unlike `C:\Program Files\Common Files\VST3`). The
+configure step prints the exact path it will use
+(`ChaosSynth: VST3 will auto-install to ...`).
+
+You only have to tell FL about this folder **once** (next step). After that,
+every rebuild drops the new plugin straight in.
+
+> Prefer the system folder instead? You can still copy
+> `build\ChaosSynth_artefacts\Release\VST3\ChaosSynth.vst3` into
+> `C:\Program Files\Common Files\VST3\` manually (Explorer will ask for admin
+> and you click Continue). But the per-user folder above is simpler.
 
 ## Step 5 — Scan it in FL Studio
 
 1. FL Studio → **Options → Manage plugins**.
-2. Make sure `C:\Program Files\Common Files\VST3` is in the search paths.
+2. Under **Plugin search paths**, add the per-user folder (click the folder
+   icon and browse to it, or paste it):
+   ```
+   C:\Users\<you>\AppData\Local\Programs\Common\VST3
+   ```
+   (Replace `<you>` with your Windows username, e.g. `dunde`. You only do this
+   once. `AppData` is a hidden folder — paste the path directly if you don't
+   see it.)
 3. Click **Find plugins** (a full/verified rescan).
 4. ChaosSynth appears in the plugin list. Add it to a channel, play some notes,
    and smash the **RANDOMIZE** button. Drag the **CHAOS** slider up for wilder
-   results.
+   results, and use the **FX** toggles to hear each effect in/out.
 
 ---
 
 ## Rebuilding after a code change
 
-Just rerun the build command and re-copy the `.vst3`:
+Just rerun the build command:
 ```bat
 cmake --build build --config Release --target ChaosSynth_VST3
 ```
-(The JUCE download is cached; rebuilds are fast.)
+The new plugin is auto-copied into your per-user VST3 folder. In FL, reload the
+plugin (remove and re-add it, or reopen the project) to pick up the new build.
+The JUCE download is cached, so rebuilds are fast.
 
-### Optional: auto-install on every build
-
-Open `CMakeLists.txt` and set `COPY_PLUGIN_AFTER_BUILD TRUE`. JUCE will then
-copy the built `.vst3` straight into your user VST3 folder each build, so you
-only need to rescan in FL (or just reload the plugin).
+> After a `git pull` that changes `CMakeLists.txt`, reconfigure once before
+> building:
+> ```bat
+> cmake -B build -G "Visual Studio 18" -A x64
+> ```
 
 ---
 
