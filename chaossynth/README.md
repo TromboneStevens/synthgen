@@ -64,6 +64,17 @@ slots up per category (leads get lots of movement, drums almost none).
 - **Mono** toggle + **Glide** (portamento) for expressive bass/lead slides.
 - **Band-limited** saw/square (PolyBLEP) to keep high notes clean (no aliasing).
 
+### Loudness
+
+- An always-on **safety limiter** on the master catches ear-hurting peaks and
+  prevents clipping — transparent on normal-level sound, so it doesn't flatten
+  dynamics.
+- A **Normalize** toggle (on by default) sets the master gain from a per-roll
+  loudness estimate so you don't randomly get a super-loud or near-silent patch.
+  It only corrects outliers (never squashes), and it works at the output trim —
+  the sound's own dynamics are untouched. Turn it off to let loudness run wild,
+  or to level patches yourself with a dedicated compressor in production.
+
 ### Effects
 
 Five effects, each with an independent on/off toggle plus amount, chained

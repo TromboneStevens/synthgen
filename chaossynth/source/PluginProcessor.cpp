@@ -106,6 +106,7 @@ APVTS::ParameterLayout chaos::params::createLayout()
     p.push_back (std::make_unique<P> (reverbMix, "Reverb", Range (0.0f, 1.0f), 0.0f));
 
     p.push_back (std::make_unique<P> (masterGain, "Master", Range (0.0f, 1.0f), 0.8f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (normalize, "Normalize", true));
     p.push_back (std::make_unique<P> (chaos, "Chaos", Range (0.0f, 1.0f), 0.6f));
 
     return { p.begin(), p.end() };
@@ -142,6 +143,12 @@ void ChaosSynthProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     delayLine.reset();
     delayFeedbackState[0] = delayFeedbackState[1] = 0.0f;
     reverb.prepare (spec);
+
+    // Safety limiter: threshold just below 0 dBFS so only peaks that would
+    // clip/blast get caught; fast release so it's transparent on normal audio.
+    limiter.prepare (spec);
+    limiter.setThreshold (-1.0f); // dB
+    limiter.setRelease (50.0f);   // ms
 }
 
 bool ChaosSynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -393,6 +400,14 @@ void ChaosSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     // Master gain.
     const float gain = apvts.getRawParameterValue (chaos::params::masterGain)->load();
     buffer.applyGain (gain);
+
+    // Safety brickwall limiter (always on). Transparent on normal levels; only
+    // tames the occasional patch that would clip or blast the ears.
+    {
+        juce::dsp::AudioBlock<float> block (buffer);
+        juce::dsp::ProcessContextReplacing<float> ctx (block);
+        limiter.process (ctx);
+    }
 }
 
 void ChaosSynthProcessor::randomizeNow()

@@ -103,6 +103,10 @@ private:
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParams;
 
+    // Always-on safety brickwall limiter: catches only ear-hurting peaks, does
+    // nothing to normal-level sound (no dynamics flattening).
+    juce::dsp::Limiter<float> limiter;
+
     double currentSampleRate = 44100.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChaosSynthProcessor)

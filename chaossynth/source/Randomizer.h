@@ -80,6 +80,10 @@ private:
     // toward the active genre.
     void applyGenreGlobals (juce::AudioProcessorValueTreeState& apvts, float chaos);
 
+    // Post-pass: estimate the rolled patch's loudness from its params and set
+    // master gain so patches land in a consistent range (if Normalize is on).
+    void applyLoudnessNormalize (juce::AudioProcessorValueTreeState& apvts);
+
     int genreId = chaos::genre::None;
     chaos::genre::Profile genre = chaos::genre::profile (chaos::genre::None);
 };

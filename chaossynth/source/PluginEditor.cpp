@@ -75,6 +75,7 @@ ChaosSynthEditor::ChaosSynthEditor (ChaosSynthProcessor& p)
     fxLabel.setFont (juce::FontOptions (13.0f).withStyle ("Bold"));
     addAndMakeVisible (fxLabel);
 
+    addFxToggle (normalize, "Norm");
     addFxToggle (monoMode, "Mono");
     addFxToggle (driveOn,  "Drive");
     addFxToggle (chorusOn, "Chorus");

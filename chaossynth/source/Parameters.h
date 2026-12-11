@@ -123,6 +123,9 @@ namespace chaos::params
 
     // Master ---------------------------------------------------------------
     static constexpr auto masterGain    = "master_gain";    // 0..1
+    // When on, randomize sets master gain from a loudness estimate so patches
+    // land in a consistent range (no super-loud or near-silent rolls).
+    static constexpr auto normalize     = "normalize";      // bool
 
     // Meta -----------------------------------------------------------------
     // Chaos is not a DSP parameter; it only scales how extreme the randomizer

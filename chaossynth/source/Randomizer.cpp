@@ -161,6 +161,32 @@ void Randomizer::applyGenreGlobals (juce::AudioProcessorValueTreeState& apvts, f
         setParam (apvts, unisonDetune, read (unisonDetune) + genre.detuneBias);
 }
 
+void Randomizer::applyLoudnessNormalize (juce::AudioProcessorValueTreeState& apvts)
+{
+    using namespace chaos::params;
+    if (apvts.getRawParameterValue (normalize)->load() < 0.5f)
+        return;
+
+    auto read = [&] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+
+    // Rough loudness estimate from the params that drive output level. This is
+    // a parameter-space approximation (not measured audio): enough to pull in
+    // the outliers so no roll is ear-splitting or near-silent.
+    float est = read (osc1Level) + read (osc2Level) + read (noiseLevel);
+    // Unison stacks energy; drive and resonance add perceived loudness.
+    est *= 1.0f + 0.12f * (read (unisonVoices) - 1.0f);
+    est += read (driveAmt) * (read (driveOn) >= 0.5f ? 0.6f : 0.0f);
+    est += read (filterRes) * 0.3f;
+    est = juce::jmax (0.05f, est); // floor so silent-ish patches still get lifted
+
+    // Target a consistent output energy; solve for the master gain that lands
+    // there, then clamp so we only ever correct outliers (0.3x..1.0x), never
+    // pump a tiny patch to full blast or kill a loud one entirely.
+    const float target = 0.9f;
+    float gain = juce::jlimit (0.3f, 1.0f, target / est);
+    setParam (apvts, masterGain, gain);
+}
+
 // ---------------------------------------------------------------------------
 // Dispatch
 // ---------------------------------------------------------------------------
@@ -176,6 +202,7 @@ void Randomizer::randomize (juce::AudioProcessorValueTreeState& apvts,
         case Category::Drum:  randomizeDrum (apvts, chaos);  break;
         default:              randomizeRandom (apvts, chaos); break;
     }
+    applyLoudnessNormalize (apvts);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +441,21 @@ void Randomizer::randomizeKit (juce::AudioProcessorValueTreeState& apvts,
     // toggle so the on-screen Drive toggle reflects the kit.
     setParam (apvts, chaos::params::driveOn, pieces[Kick].drive > 0.001f ? 1.0f : 0.0f);
     setParam (apvts, chaos::params::driveAmt, pieces[Kick].drive);
+
+    // Normalize the kit: estimate from the loudest piece and set master gain so
+    // kits aren't wildly loud/quiet between rolls (if Normalize is on).
+    if (apvts.getRawParameterValue (chaos::params::normalize)->load() >= 0.5f)
+    {
+        float loudest = 0.05f;
+        for (int i = 0; i < NumPieces; ++i)
+        {
+            const auto& p = pieces[i];
+            float e = p.osc1Level + p.osc2Level + p.noiseLevel + p.drive * 0.6f;
+            loudest = juce::jmax (loudest, e);
+        }
+        const float gain = juce::jlimit (0.3f, 1.0f, 0.9f / loudest);
+        setParam (apvts, chaos::params::masterGain, gain);
+    }
 }
 
 // ---------------------------------------------------------------------------
